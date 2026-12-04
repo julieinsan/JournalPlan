@@ -1,0 +1,29 @@
+# --- Secrets: never commit ---
+config/google_oauth.json
+*.keystore
+*.jks
+key.properties
+
+# macOS
+.DS_Store
+
+# --- Flutter / Dart ---
+app/.dart_tool/
+app/build/
+app/.flutter-plugins-dependencies
+app/*.iml
+app/.idea/
+**/test/**/failures/
+
+# --- iOS / macOS ---
+app/ios/Pods/
+app/macos/Pods/
+app/ios/Flutter/OAuth.xcconfig
+app/**/xcuserdata/
+app/ios/Flutter/ephemeral/
+app/macos/Flutter/ephemeral/
+
+# --- Android ---
+app/android/.gradle/
+app/android/local.properties
+app/android/app/.cxx/
