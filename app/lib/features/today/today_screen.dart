@@ -1,0 +1,231 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/providers.dart';
+import '../../app/theme.dart';
+import '../../widgets/week_strip.dart';
+
+/// Width at which the daily page switches to two columns
+/// (Mac and iPad landscape).
+const double twoColumnBreakpoint = 900;
+
+/// Below this width (phones) the week arrows move from the week strip to
+/// the date heading, so the seven days get the full width.
+const double compactBreakpoint = 600;
+
+/// The daily page. M1.0: layout only, every block shows its empty state.
+class TodayScreen extends ConsumerWidget {
+  const TodayScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final today = ref.watch(todayProvider);
+    final selected = ref.watch(selectedDateProvider);
+    final text = Theme.of(context).textTheme;
+
+    final priorities = const _Block(
+      key: Key('block-priorities'),
+      title: 'Top 3 this week',
+      empty: 'Set your priorities in the weekly setup.',
+    );
+    final todos = const _Block(
+      key: Key('block-todos'),
+      title: 'To-dos',
+      empty: 'Nothing planned yet.',
+    );
+    final habits = const _Block(
+      key: Key('block-habits'),
+      title: 'Habits',
+      empty: 'No habits chosen for this week.',
+      accent: _Accent.teal,
+    );
+    final prompt = const _Block(
+      key: Key('block-prompt'),
+      title: 'Creative prompt',
+      empty: 'Prompts arrive in a later phase.',
+      accent: _Accent.coral,
+    );
+    final journal = const _Block(
+      key: Key('block-journal'),
+      title: 'Journal',
+      empty: 'How did today go?',
+      minHeight: 160,
+    );
+
+    return Scaffold(
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= twoColumnBreakpoint;
+            final compact = constraints.maxWidth < compactBreakpoint;
+            final onSelect = ref.read(selectedDateProvider.notifier).select;
+            const gap = SizedBox(height: 16, width: 16);
+            final body = wide
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(children: [priorities, gap, todos]),
+                          ),
+                          gap,
+                          Expanded(
+                            child: Column(children: [habits, gap, prompt]),
+                          ),
+                        ],
+                      ),
+                      gap,
+                      journal,
+                    ],
+                  )
+                // Phone and iPad portrait: prompt and habits first.
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      prompt,
+                      gap,
+                      habits,
+                      gap,
+                      priorities,
+                      gap,
+                      todos,
+                      gap,
+                      journal,
+                    ],
+                  );
+
+            return SingleChildScrollView(
+              padding: EdgeInsets.symmetric(
+                horizontal: wide ? 32 : 16,
+                vertical: 16,
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1200),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      WeekStrip(
+                        today: today,
+                        selected: selected,
+                        onSelect: onSelect,
+                        showNav: !compact,
+                      ),
+                      const SizedBox(height: 20),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Semantics(
+                              header: true,
+                              child: Text(
+                                // Phones: short weekday and a smaller size so
+                                // the longest date ("Wed, September 30") fits
+                                // beside the arrows; it still wraps under large
+                                // text sizes. Screen readers get the full date.
+                                (compact
+                                        ? DateFormat('EEE, MMMM d')
+                                        : DateFormat.MMMMEEEEd())
+                                    .format(selected),
+                                semanticsLabel: DateFormat.MMMMEEEEd().format(
+                                  selected,
+                                ),
+                                style: compact
+                                    ? text.headlineSmall
+                                    : text.headlineMedium,
+                              ),
+                            ),
+                          ),
+                          if (compact)
+                            WeekNavButtons(
+                              selected: selected,
+                              onSelect: onSelect,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      body,
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+enum _Accent { none, teal, coral }
+
+class _Block extends StatelessWidget {
+  const _Block({
+    super.key,
+    required this.title,
+    required this.empty,
+    this.accent = _Accent.none,
+    this.minHeight = 120,
+  });
+
+  final String title;
+  final String empty;
+  final _Accent accent;
+  final double minHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.jp;
+    final text = Theme.of(context).textTheme;
+    final accentColor = switch (accent) {
+      _Accent.teal => c.teal,
+      _Accent.coral => c.coral,
+      _Accent.none => null,
+    };
+
+    return Card(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: minHeight,
+          minWidth: double.infinity,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  if (accentColor != null) ...[
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: accentColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      title,
+                      style: text.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(empty, style: text.bodyMedium?.copyWith(color: c.inkMuted)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,56 @@
+import 'package:drift/drift.dart';
+import 'package:drift_flutter/drift_flutter.dart';
+
+import 'tables.dart';
+
+export 'tables.dart';
+
+part 'database.g.dart';
+
+/// Phase 1 tables. Later phases add goals, months, prompts, creative pieces
+/// and the FTS index through migrations.
+@DriftDatabase(
+  tables: [
+    Habits,
+    Weeks,
+    WeekHabits,
+    Days,
+    Todos,
+    HabitChecks,
+    JournalEntries,
+    AudioClips,
+    Settings,
+    Outbox,
+    SyncState,
+    DriveFiles,
+  ],
+)
+class AppDatabase extends _$AppDatabase {
+  AppDatabase(super.e);
+
+  /// The on-device database (Application Support / app documents).
+  factory AppDatabase.open() => AppDatabase(driftDatabase(name: 'journalplan'));
+
+  @override
+  int get schemaVersion => 1;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (m) async {
+      await m.createAll();
+      await customStatement(
+        'CREATE INDEX todos_by_date ON todos (date, sort_order)',
+      );
+      await customStatement(
+        'CREATE INDEX habit_checks_by_date ON habit_checks (date)',
+      );
+      await customStatement(
+        'CREATE INDEX journal_by_date ON journal_entries (date)',
+      );
+      await customStatement('CREATE INDEX audio_by_date ON audio_clips (date)');
+    },
+    beforeOpen: (details) async {
+      await customStatement('PRAGMA foreign_keys = ON');
+    },
+  );
+}
