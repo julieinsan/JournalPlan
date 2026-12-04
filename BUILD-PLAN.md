@@ -22,7 +22,9 @@ If this plan and the spec disagree on *what* to build, the spec wins. This file 
 | ✅ | All three devices detected (Mac, iPad 10th gen on iPadOS 26.5, Galaxy S25 on Android 17) |
 | ✅ | Google Cloud project, Drive API, `drive.file` only, OAuth app **In production**, 4 clients (Android debug, iOS, Desktop, Web) in git-ignored `config/google_oauth.json` |
 | ✅ | Homepage and privacy policy pages in `site/` for the OAuth Branding page |
-| ⏭ | **Next: M1.0 skeleton app** |
+| ✅ | M1.0 skeleton app: runs on Mac, iPad and phone (Dec 3) |
+| ✅ | M1.1 sign-in and Drive gateway; spikes S1 and S2 answered, see `docs/decisions/` (Dec 3) |
+| ⏭ | **Next: M1.2 to-dos and the daily page** |
 
 ### Rough timeline (estimate, not a commitment)
 

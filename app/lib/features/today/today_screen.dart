@@ -2,8 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:go_router/go_router.dart';
+
 import '../../app/providers.dart';
+import '../../app/router.dart';
 import '../../app/theme.dart';
+import '../../auth/auth_providers.dart';
+import '../../auth/auth_service.dart';
 import '../../widgets/week_strip.dart';
 
 /// Width at which the daily page switches to two columns
@@ -147,6 +152,8 @@ class TodayScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 16),
                       body,
+                      const SizedBox(height: 8),
+                      const _Footer(),
                     ],
                   ),
                 ),
@@ -226,6 +233,39 @@ class _Block extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Drive status and the way into Settings, kept quiet at the bottom.
+class _Footer extends ConsumerWidget {
+  const _Footer();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.jp;
+    final status = switch (ref.watch(authStateProvider)) {
+      SignedIn(:final email) =>
+        'Google Drive${email == null ? '' : ' · $email'}',
+      _ => 'Offline: edits stay on this device',
+    };
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            status,
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: c.inkMuted),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        TextButton.icon(
+          onPressed: () => context.go(Routes.settings),
+          icon: const Icon(Icons.settings_outlined, size: 18),
+          label: const Text('Settings'),
+          style: TextButton.styleFrom(foregroundColor: c.inkMuted),
+        ),
+      ],
     );
   }
 }

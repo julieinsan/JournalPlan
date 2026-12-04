@@ -20,7 +20,17 @@ e.g. `./scripts/run-mac.sh --release`.
 ```bash
 ./scripts/test.sh                   # codegen + analyze + all tests; must pass before a commit
 ./scripts/test.sh --update-goldens  # after a deliberate UI change, then review the PNGs
+./scripts/test.sh --drive           # also run the Drive contract against real Drive (JournalPlan-test/)
 ```
+
+`--drive` uses the Mac app's saved sign-in, so sign in once in the Mac app first.
+
+## Sign-in and Drive
+
+The app asks only for `drive.file`: it sees files it created, in a `JournalPlan/` folder in
+My Drive. Mac signs in through the browser (tokens in the login keychain); iPad and Android
+use Google's sign-in sheet. Settings → **Run Drive check** writes `devices/<device>.json` and
+lists every device that has checked in. Spike findings are in `docs/decisions/`.
 
 ## Layout
 

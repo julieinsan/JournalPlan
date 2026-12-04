@@ -12,3 +12,9 @@ PRODUCT_BUNDLE_IDENTIFIER = com.juliesantos.journalplan
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 com.juliesantos. All rights reserved.
+
+// Sign with the Personal Team so the keychain recognises the app across
+// rebuilds (an ad-hoc signature changes every build).
+DEVELOPMENT_TEAM = VY977BPCV2
+CODE_SIGN_IDENTITY = Apple Development
+CODE_SIGN_STYLE = Automatic

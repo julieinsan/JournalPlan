@@ -4,8 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:journalplan/app/app.dart';
 import 'package:journalplan/app/providers.dart';
+import 'package:journalplan/auth/auth_providers.dart';
 import 'package:journalplan/data/db/database.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../support/fake_auth.dart';
 
 /// Thursday 3 Dec 2026, 09:00.
 final _fixedNow = DateTime(2026, 12, 3, 9);
@@ -25,6 +28,7 @@ Future<AppDatabase> _pump(
       overrides: [
         databaseProvider.overrideWithValue(db),
         clockProvider.overrideWithValue(() => _fixedNow),
+        authServiceProvider.overrideWithValue(FakeAuthService()),
       ],
       child: JournalPlanApp(themeMode: mode),
     ),

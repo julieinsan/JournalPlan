@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/dates.dart';
+import '../core/device_id.dart';
 import '../data/db/database.dart';
 
 /// "Now", overridable in tests.
@@ -27,3 +28,8 @@ class SelectedDate extends Notifier<DateTime> {
 final databaseProvider = Provider<AppDatabase>((ref) {
   throw UnimplementedError('databaseProvider must be overridden');
 });
+
+/// This install's id, e.g. `mac-3f9a1c2e`.
+final deviceIdProvider = FutureProvider<String>(
+  (ref) => loadDeviceId(ref.watch(databaseProvider)),
+);

@@ -19,6 +19,7 @@ for d in json.load(sys.stdin):
 run_on() {
   local id=$1; shift
   [[ -f $OAUTH ]] || { echo "✗ $OAUTH missing (see config/google_oauth.example.json)"; exit 1; }
+  "$ROOT/scripts/gen-ios-config.sh" || exit 1
   cd "$APP" || exit 1
   exec flutter run -d "$id" --dart-define-from-file="$OAUTH" "$@"
 }
