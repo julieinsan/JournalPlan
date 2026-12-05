@@ -26,7 +26,7 @@ If this plan and the spec disagree on *what* to build, the spec wins. This file 
 | ✅ | M1.1 sign-in and Drive gateway; spikes S1 and S2 answered, see `docs/decisions/` (Dec 3) |
 | ✅ | M1.2 to-dos and the daily page; runs on Mac, iPad and phone (Dec 4). Overnight carry-over covered by tests, not yet seen on a device |
 | ✅ | M1.3 habits: library, one-tap checks, weekly grid, chime; runs on Mac, iPad and phone (Dec 4). A full real week (Monday rollover, chime) is being checked during M1.4 |
-| 🔨 | M1.4 journal and mood: built and tested on branch `m1.4-journal-mood` (Dec 4); waiting on the kill-and-reopen check on Mac, iPad and phone |
+| ✅ | M1.4 journal and mood: guiding question, autosaving journal, mood 1–5, gratitude line; survives kill-and-reopen on Mac, iPad and phone (Dec 5) |
 | ⏭ | **Next: M1.5 weekly setup** |
 
 ### Rough timeline (estimate, not a commitment)
