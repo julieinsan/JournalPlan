@@ -5,3 +5,6 @@ library;
 /// `2026/days/2026-12-03.json` for the date key `2026-12-03`.
 String dayFilePath(String dateKey) =>
     '${dateKey.substring(0, 4)}/days/$dateKey.json';
+
+/// The habit library (and, later, reminder times and theme).
+const String settingsFilePath = 'settings.json';

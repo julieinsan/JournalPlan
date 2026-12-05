@@ -13,8 +13,10 @@ import '../../app/theme.dart';
 import '../../auth/auth_providers.dart';
 import '../../auth/auth_service.dart';
 import '../../sync/drive/drive_gateway.dart';
+import '../habits/habit_library.dart';
 
-/// Settings. For now: the Google account and the Drive check, which writes
+/// Settings: the habit library and week chime, the Google account and the
+/// Drive check, which writes
 /// `devices/<this device>.json` and lists what the other devices wrote
 /// (spike S1: do all three clients see one shared folder?).
 class SettingsScreen extends ConsumerWidget {
@@ -34,6 +36,8 @@ class SettingsScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          const HabitLibrarySection(),
+          const SizedBox(height: 24),
           Text(
             'Google Drive',
             style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),

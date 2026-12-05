@@ -10,6 +10,7 @@ import '../../app/theme.dart';
 import '../../auth/auth_providers.dart';
 import '../../auth/auth_service.dart';
 import '../../core/dates.dart';
+import '../habits/habit_card.dart';
 import '../todos/todo_card.dart';
 import '../../widgets/week_strip.dart';
 
@@ -21,8 +22,8 @@ const double twoColumnBreakpoint = 900;
 /// the date heading, so the seven days get the full width.
 const double compactBreakpoint = 600;
 
-/// The daily page. M1.2: to-dos are live; the other blocks still show
-/// their empty state.
+/// The daily page. M1.3: to-dos and habits are live; the other blocks
+/// still show their empty state.
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
 
@@ -41,12 +42,7 @@ class TodayScreen extends ConsumerWidget {
     final openTodos =
         ref.watch(openTodoCountsForWeekProvider(dateKey(selected))).value ??
         const {};
-    final habits = const _Block(
-      key: Key('block-habits'),
-      title: 'Habits',
-      empty: 'No habits chosen for this week.',
-      accent: _Accent.teal,
-    );
+    final habits = HabitCard(date: selected);
     final prompt = const _Block(
       key: Key('block-prompt'),
       title: 'Creative prompt',
@@ -194,7 +190,7 @@ class TodayScreen extends ConsumerWidget {
   }
 }
 
-enum _Accent { none, teal, coral }
+enum _Accent { none, coral }
 
 class _Block extends StatelessWidget {
   const _Block({
@@ -215,7 +211,6 @@ class _Block extends StatelessWidget {
     final c = context.jp;
     final text = Theme.of(context).textTheme;
     final accentColor = switch (accent) {
-      _Accent.teal => c.teal,
       _Accent.coral => c.coral,
       _Accent.none => null,
     };

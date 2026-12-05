@@ -25,7 +25,8 @@ If this plan and the spec disagree on *what* to build, the spec wins. This file 
 | ✅ | M1.0 skeleton app: runs on Mac, iPad and phone (Dec 3) |
 | ✅ | M1.1 sign-in and Drive gateway; spikes S1 and S2 answered, see `docs/decisions/` (Dec 3) |
 | ✅ | M1.2 to-dos and the daily page; runs on Mac, iPad and phone (Dec 4). Overnight carry-over covered by tests, not yet seen on a device |
-| ⏭ | **Next: M1.3 habits** |
+| 🔶 | M1.3 habits: code and 181 tests on branch `m1.3-habits` (Dec 4); waiting for a week of checks on Mac, iPad and phone |
+| ⏭ | **Next: M1.4 journal and mood** |
 
 ### Rough timeline (estimate, not a commitment)
 

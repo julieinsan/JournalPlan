@@ -7,7 +7,11 @@ import '../core/dates.dart';
 import '../core/device_id.dart';
 import '../core/hlc.dart';
 import '../data/db/database.dart';
+import '../data/models/habit_week.dart';
+import '../data/repositories/habit_repository.dart';
+import '../data/repositories/settings_repository.dart';
 import '../data/repositories/todo_repository.dart';
+import '../features/habits/week_chime.dart';
 
 /// "Now", overridable in tests.
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
@@ -115,3 +119,34 @@ final openTodoCountsForWeekProvider =
           .watch(todoRepositoryProvider)
           .watchOpenCounts(dateKey(days.first), dateKey(days.last));
     });
+
+final habitRepositoryProvider = Provider<HabitRepository>(
+  (ref) => HabitRepository(
+    ref.watch(databaseProvider),
+    ref.watch(hlcProvider),
+    now: ref.watch(clockProvider),
+  ),
+);
+
+final settingsRepositoryProvider = Provider<SettingsRepository>(
+  (ref) => SettingsRepository(ref.watch(databaseProvider)),
+);
+
+/// The habit library: every habit not deleted, active ones first.
+final habitLibraryProvider = StreamProvider<List<Habit>>(
+  (ref) => ref.watch(habitRepositoryProvider).watchLibrary(),
+);
+
+/// The habit grid for the ISO week containing the given date key.
+final habitWeekProvider = StreamProvider.family<HabitWeek, String>(
+  (ref, date) => ref.watch(habitRepositoryProvider).watchWeek(date),
+);
+
+/// Whether the week-complete chime is on (this device only).
+final weekChimeEnabledProvider = StreamProvider<bool>(
+  (ref) => ref
+      .watch(settingsRepositoryProvider)
+      .watchBool(SettingsRepository.weekChimeKey, fallback: true),
+);
+
+final chimeProvider = Provider<Chime>((ref) => AssetChime());
