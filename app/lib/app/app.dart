@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../auth/auth_providers.dart';
+import 'providers.dart';
 import 'router.dart';
 import 'theme.dart';
 
@@ -22,13 +23,26 @@ class _JournalPlanAppState extends ConsumerState<JournalPlanApp> {
     ref.read(authServiceProvider).restore();
   }
 
+  /// Unfinished to-dos from earlier days move to today: once startup is
+  /// done, and whenever the date changes (midnight, or resuming the next
+  /// morning).
+  void _carryOver() {
+    if (!ref.read(startupProvider).hasValue) return;
+    ref.read(todoRepositoryProvider).carryOver();
+  }
+
   @override
-  Widget build(BuildContext context) => MaterialApp.router(
-    title: 'JournalPlan',
-    debugShowCheckedModeBanner: false,
-    theme: buildTheme(Brightness.light),
-    darkTheme: buildTheme(Brightness.dark),
-    themeMode: widget.themeMode,
-    routerConfig: ref.watch(routerProvider),
-  );
+  Widget build(BuildContext context) {
+    ref
+      ..listen(startupProvider, (_, _) => _carryOver())
+      ..listen(todayProvider, (_, _) => _carryOver());
+    return MaterialApp.router(
+      title: 'JournalPlan',
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(Brightness.light),
+      darkTheme: buildTheme(Brightness.dark),
+      themeMode: widget.themeMode,
+      routerConfig: ref.watch(routerProvider),
+    );
+  }
 }

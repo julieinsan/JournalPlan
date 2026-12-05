@@ -24,7 +24,8 @@ If this plan and the spec disagree on *what* to build, the spec wins. This file 
 | ✅ | Homepage and privacy policy pages in `site/` for the OAuth Branding page |
 | ✅ | M1.0 skeleton app: runs on Mac, iPad and phone (Dec 3) |
 | ✅ | M1.1 sign-in and Drive gateway; spikes S1 and S2 answered, see `docs/decisions/` (Dec 3) |
-| ⏭ | **Next: M1.2 to-dos and the daily page** |
+| ✅ | M1.2 to-dos and the daily page; runs on Mac, iPad and phone (Dec 4). Overnight carry-over covered by tests, not yet seen on a device |
+| ⏭ | **Next: M1.3 habits** |
 
 ### Rough timeline (estimate, not a commitment)
 

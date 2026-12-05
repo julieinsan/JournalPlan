@@ -9,6 +9,8 @@ import '../../app/router.dart';
 import '../../app/theme.dart';
 import '../../auth/auth_providers.dart';
 import '../../auth/auth_service.dart';
+import '../../core/dates.dart';
+import '../todos/todo_card.dart';
 import '../../widgets/week_strip.dart';
 
 /// Width at which the daily page switches to two columns
@@ -19,7 +21,8 @@ const double twoColumnBreakpoint = 900;
 /// the date heading, so the seven days get the full width.
 const double compactBreakpoint = 600;
 
-/// The daily page. M1.0: layout only, every block shows its empty state.
+/// The daily page. M1.2: to-dos are live; the other blocks still show
+/// their empty state.
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
 
@@ -34,11 +37,10 @@ class TodayScreen extends ConsumerWidget {
       title: 'Top 3 this week',
       empty: 'Set your priorities in the weekly setup.',
     );
-    final todos = const _Block(
-      key: Key('block-todos'),
-      title: 'To-dos',
-      empty: 'Nothing planned yet.',
-    );
+    final todos = TodoCard(date: selected);
+    final openTodos =
+        ref.watch(openTodoCountsForWeekProvider(dateKey(selected))).value ??
+        const {};
     final habits = const _Block(
       key: Key('block-habits'),
       title: 'Habits',
@@ -118,6 +120,7 @@ class TodayScreen extends ConsumerWidget {
                         selected: selected,
                         onSelect: onSelect,
                         showNav: !compact,
+                        openTodos: openTodos,
                       ),
                       const SizedBox(height: 20),
                       Row(
@@ -128,10 +131,17 @@ class TodayScreen extends ConsumerWidget {
                               child: Text(
                                 // Phones: short weekday and a smaller size so
                                 // the longest date ("Wed, September 30") fits
-                                // beside the arrows; it still wraps under large
-                                // text sizes. Screen readers get the full date.
+                                // beside the arrows; on other days the "go to
+                                // today" button needs room too, so the month
+                                // is short as well ("Wed, Sep 30"). It still
+                                // wraps under large text sizes. Screen readers
+                                // get the full date.
                                 (compact
-                                        ? DateFormat('EEE, MMMM d')
+                                        ? DateFormat(
+                                            isSameDay(selected, today)
+                                                ? 'EEE, MMMM d'
+                                                : 'EEE, MMM d',
+                                          )
                                         : DateFormat.MMMMEEEEd())
                                     .format(selected),
                                 semanticsLabel: DateFormat.MMMMEEEEd().format(
@@ -143,6 +153,24 @@ class TodayScreen extends ConsumerWidget {
                               ),
                             ),
                           ),
+                          if (!isSameDay(selected, today))
+                            compact
+                                ? IconButton(
+                                    onPressed: () => onSelect(today),
+                                    tooltip: 'Go to today',
+                                    color: context.jp.teal,
+                                    icon: const Icon(Icons.today_outlined),
+                                  )
+                                : TextButton(
+                                    onPressed: () => onSelect(today),
+                                    style: TextButton.styleFrom(
+                                      minimumSize: const Size(
+                                        JpTokens.minTapTarget,
+                                        JpTokens.minTapTarget,
+                                      ),
+                                    ),
+                                    child: const Text('Today'),
+                                  ),
                           if (compact)
                             WeekNavButtons(
                               selected: selected,

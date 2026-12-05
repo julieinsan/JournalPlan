@@ -9,6 +9,8 @@ import 'data/db/database.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting();
+  // Nothing is awaited on the database here: the first frame comes first,
+  // and startupProvider does the rest behind the starting screen.
   final db = AppDatabase.open();
   runApp(
     ProviderScope(

@@ -1,17 +1,19 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:journalplan/app/providers.dart';
+import 'package:journalplan/core/hlc.dart';
 import 'package:journalplan/app/theme.dart';
 import 'package:journalplan/auth/auth_providers.dart';
 import 'package:journalplan/data/db/database.dart';
 import 'package:journalplan/features/settings/settings_screen.dart';
 import 'package:journalplan/sync/drive/fake_drive_gateway.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../support/test_db.dart';
 
 import '../../support/fake_auth.dart';
 
@@ -21,8 +23,7 @@ void main() {
   testWidgets('Drive check writes this device and lists the others', (
     tester,
   ) async {
-    final db = AppDatabase(NativeDatabase.memory());
-    addTearDown(db.close);
+    final db = widgetTestDatabase(tester);
     await db
         .into(db.settings)
         .insert(
@@ -56,6 +57,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
+          hlcProvider.overrideWithValue(Hlc('test-0001')),
           authServiceProvider.overrideWithValue(auth),
           driveGatewayProvider.overrideWithValue(drive),
         ],

@@ -1,12 +1,15 @@
-import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:journalplan/app/app.dart';
 import 'package:journalplan/app/providers.dart';
+import 'package:journalplan/core/hlc.dart';
 import 'package:journalplan/auth/auth_providers.dart';
 import 'package:journalplan/data/db/database.dart';
+import 'package:journalplan/data/repositories/todo_repository.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../support/test_db.dart';
 
 import '../../support/fake_auth.dart';
 
@@ -17,9 +20,10 @@ Future<AppDatabase> _pump(
   WidgetTester tester, {
   required Size size,
   ThemeMode mode = ThemeMode.light,
+  bool withTodos = false,
 }) async {
-  final db = AppDatabase(NativeDatabase.memory());
-  addTearDown(db.close);
+  final db = widgetTestDatabase(tester);
+  if (withTodos) await tester.runAsync(() => _seedTodos(db));
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -27,6 +31,7 @@ Future<AppDatabase> _pump(
     ProviderScope(
       overrides: [
         databaseProvider.overrideWithValue(db),
+        hlcProvider.overrideWithValue(Hlc('test-0001')),
         clockProvider.overrideWithValue(() => _fixedNow),
         authServiceProvider.overrideWithValue(FakeAuthService()),
       ],
@@ -35,6 +40,23 @@ Future<AppDatabase> _pump(
   );
   await tester.pumpAndSettle();
   return db;
+}
+
+/// A realistic Thursday: one carried from Wednesday, one due, one
+/// overdue, one done.
+Future<void> _seedTodos(AppDatabase db) async {
+  var now = DateTime(2026, 12, 2, 9);
+  final repo = TodoRepository(db, Hlc('test-0001'), now: () => now);
+  await repo.add('2026-12-02', 'Reply to Ana about the trip');
+  await repo.add(
+    '2026-12-03',
+    'Draft the intro for chapter 3',
+    dueDate: '2026-12-04',
+  );
+  final done = (await repo.add('2026-12-03', 'Pick up the dry cleaning'))!;
+  await repo.add('2026-12-03', 'Call the vet', dueDate: '2026-12-01');
+  await repo.setDone(done.id, done: true);
+  now = _fixedNow;
 }
 
 void main() {
@@ -101,7 +123,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Previous week'));
     await tester.pumpAndSettle();
-    expect(find.text('Thu, November 26'), findsOneWidget);
+    expect(find.text('Thu, Nov 26'), findsOneWidget);
   });
 
   testWidgets('narrow: the longest date heading fits on one line', (
@@ -115,7 +137,7 @@ void main() {
     }
     await tester.tap(find.bySemanticsLabel('Wednesday, September 30, 2026'));
     await tester.pumpAndSettle();
-    final heading = find.text('Wed, September 30');
+    final heading = find.text('Wed, Sep 30');
     final style = tester.widget<Text>(heading).style!;
     expect(tester.getSize(heading).height, lessThan(style.fontSize! * 2));
   });
@@ -149,6 +171,30 @@ void main() {
         await expectLater(
           find.byType(JournalPlanApp),
           matchesGoldenFile('goldens/today_narrow_${mode.name}.png'),
+        );
+      });
+      testWidgets('to-dos wide ${mode.name}', (tester) async {
+        await _pump(
+          tester,
+          size: const Size(1280, 900),
+          mode: mode,
+          withTodos: true,
+        );
+        await expectLater(
+          find.byType(JournalPlanApp),
+          matchesGoldenFile('goldens/todos_wide_${mode.name}.png'),
+        );
+      });
+      testWidgets('to-dos narrow ${mode.name}', (tester) async {
+        await _pump(
+          tester,
+          size: const Size(412, 1100),
+          mode: mode,
+          withTodos: true,
+        );
+        await expectLater(
+          find.byType(JournalPlanApp),
+          matchesGoldenFile('goldens/todos_narrow_${mode.name}.png'),
         );
       });
     }

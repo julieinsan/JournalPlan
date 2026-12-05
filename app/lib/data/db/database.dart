@@ -34,6 +34,27 @@ class AppDatabase extends _$AppDatabase {
   @override
   int get schemaVersion => 1;
 
+  /// The highest `updatedAt` stamp in any synced table, or null when empty.
+  /// Seeds the HLC at startup.
+  Future<String?> latestStamp() async {
+    const synced = [
+      'habits',
+      'weeks',
+      'week_habits',
+      'days',
+      'todos',
+      'habit_checks',
+      'journal_entries',
+      'audio_clips',
+    ];
+    final union = synced
+        .map((t) => 'SELECT MAX(updated_at) AS s FROM $t')
+        .join(' UNION ALL ');
+    final row = await customSelect('SELECT MAX(s) AS s FROM ($union)')
+        .getSingle();
+    return row.read<String?>('s');
+  }
+
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {

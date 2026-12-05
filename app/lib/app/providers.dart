@@ -1,16 +1,54 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/dates.dart';
 import '../core/device_id.dart';
+import '../core/hlc.dart';
 import '../data/db/database.dart';
+import '../data/repositories/todo_repository.dart';
 
 /// "Now", overridable in tests.
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
-/// Today's date (no time part).
-final todayProvider = Provider<DateTime>(
-  (ref) => dateOnly(ref.watch(clockProvider)()),
-);
+/// Today's date (no time part). Moves on at midnight while the app is open
+/// and is re-checked whenever the app comes back to the foreground.
+final todayProvider = NotifierProvider<Today, DateTime>(Today.new);
+
+class Today extends Notifier<DateTime> {
+  Timer? _timer;
+  AppLifecycleListener? _lifecycle;
+
+  @override
+  DateTime build() {
+    final now = ref.watch(clockProvider);
+    _lifecycle ??= AppLifecycleListener(onResume: refresh);
+    ref.onDispose(() {
+      _timer?.cancel();
+      _lifecycle?.dispose();
+      _lifecycle = null;
+    });
+    final today = dateOnly(now());
+    _scheduleMidnight(now());
+    return today;
+  }
+
+  /// Re-reads the clock; a no-op unless the date changed.
+  void refresh() {
+    final now = ref.read(clockProvider)();
+    state = dateOnly(now);
+    _scheduleMidnight(now);
+  }
+
+  void _scheduleMidnight(DateTime now) {
+    _timer?.cancel();
+    // Calendar arithmetic so DST days still land on midnight; one second
+    // late so the clock is surely past it.
+    final next = DateTime(now.year, now.month, now.day + 1, 0, 0, 1);
+    _timer = Timer(next.difference(now), refresh);
+  }
+}
 
 /// The day shown on the Today screen; the week strip changes it.
 final selectedDateProvider = NotifierProvider<SelectedDate, DateTime>(
@@ -33,3 +71,47 @@ final databaseProvider = Provider<AppDatabase>((ref) {
 final deviceIdProvider = FutureProvider<String>(
   (ref) => loadDeviceId(ref.watch(databaseProvider)),
 );
+
+/// Database work that must finish before any screen reads data: this
+/// install's device id, and the edit clock moved past every stamp already
+/// stored (so it never goes backwards, even if the wall clock did).
+///
+/// It runs after the first frame, behind the starting screen, so a slow or
+/// failing database shows a message instead of a blank window.
+final startupProvider = FutureProvider<Hlc>((ref) async {
+  final db = ref.watch(databaseProvider);
+  final hlc = Hlc(
+    await ref.watch(deviceIdProvider.future),
+    now: ref.watch(clockProvider),
+  );
+  hlc.observe(await db.latestStamp());
+  return hlc;
+});
+
+/// The clock that stamps every synced edit. Only read once [startupProvider]
+/// is done (the router holds every screen until then).
+final hlcProvider = Provider<Hlc>(
+  (ref) => ref.watch(startupProvider).requireValue,
+);
+
+final todoRepositoryProvider = Provider<TodoRepository>(
+  (ref) => TodoRepository(
+    ref.watch(databaseProvider),
+    ref.watch(hlcProvider),
+    now: ref.watch(clockProvider),
+  ),
+);
+
+/// The to-dos of one day, keyed by date key (`2026-12-03`).
+final todosForDayProvider = StreamProvider.family<List<Todo>, String>(
+  (ref, date) => ref.watch(todoRepositoryProvider).watchDay(date),
+);
+
+/// Open to-do counts for the ISO week containing the given date key.
+final openTodoCountsForWeekProvider =
+    StreamProvider.family<Map<String, int>, String>((ref, date) {
+      final days = isoWeekDays(DateTime.parse(date));
+      return ref
+          .watch(todoRepositoryProvider)
+          .watchOpenCounts(dateKey(days.first), dateKey(days.last));
+    });

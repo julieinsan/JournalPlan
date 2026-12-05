@@ -17,9 +17,13 @@ class WeekStrip extends StatelessWidget {
     required this.selected,
     required this.onSelect,
     this.showNav = true,
+    this.openTodos = const {},
   });
 
   final DateTime today;
+
+  /// Unfinished to-dos per date key; days with any get a small dot.
+  final Map<String, int> openTodos;
   final DateTime selected;
   final ValueChanged<DateTime> onSelect;
   final bool showNav;
@@ -37,6 +41,7 @@ class WeekStrip extends StatelessWidget {
               date: d,
               isToday: isSameDay(d, today),
               isSelected: isSameDay(d, selected),
+              openTodos: openTodos[dateKey(d)] ?? 0,
               onTap: () => onSelect(d),
             ),
           ),
@@ -116,11 +121,13 @@ class _DayCell extends StatelessWidget {
     required this.isToday,
     required this.isSelected,
     required this.onTap,
+    this.openTodos = 0,
   });
 
   final DateTime date;
   final bool isToday;
   final bool isSelected;
+  final int openTodos;
   final VoidCallback onTap;
 
   @override
@@ -133,7 +140,10 @@ class _DayCell extends StatelessWidget {
     return Semantics(
       button: true,
       selected: isSelected,
-      label: isToday ? 'Today, $label' : label,
+      label: [
+        isToday ? 'Today, $label' : label,
+        if (openTodos > 0) '$openTodos open to-do${openTodos == 1 ? '' : 's'}',
+      ].join(', '),
       excludeSemantics: true,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -165,6 +175,16 @@ class _DayCell extends StatelessWidget {
                     fontFamily: JpFonts.serif,
                     color: c.ink,
                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                // Always laid out so the cell height doesn't jump.
+                Container(
+                  width: 5,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: openTodos > 0 ? c.inkMuted : Colors.transparent,
+                    shape: BoxShape.circle,
                   ),
                 ),
               ],

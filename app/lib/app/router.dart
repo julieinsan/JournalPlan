@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../auth/auth_providers.dart';
+import 'providers.dart';
+import 'theme.dart';
 import '../auth/auth_service.dart';
 import '../features/auth/sign_in_screen.dart';
 import '../features/settings/settings_screen.dart';
@@ -15,14 +19,16 @@ abstract final class Routes {
   static const settings = '/settings';
 }
 
-/// Where the app should be, given sign-in state. Pure, so it's tested
-/// directly.
+/// Where the app should be, given sign-in state and whether startup
+/// ([startupProvider]) is [ready]. Pure, so it's tested directly.
 String? authRedirect({
   required AuthState auth,
   required bool offline,
   required String location,
+  bool ready = true,
 }) {
   final target = switch (auth) {
+    _ when !ready => Routes.starting,
     AuthUnknown() => Routes.starting,
     SignedOut() when !offline => Routes.signIn,
     _ => null,
@@ -39,7 +45,8 @@ final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier(0);
   ref
     ..listen(authStateProvider, (_, _) => refresh.value++)
-    ..listen(offlineModeProvider, (_, _) => refresh.value++);
+    ..listen(offlineModeProvider, (_, _) => refresh.value++)
+    ..listen(startupProvider, (_, _) => refresh.value++);
 
   final router = GoRouter(
     initialLocation: Routes.today,
@@ -48,6 +55,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       auth: ref.read(authStateProvider),
       offline: ref.read(offlineModeProvider),
       location: state.matchedLocation,
+      ready: ref.read(startupProvider).hasValue,
     ),
     routes: [
       GoRoute(path: Routes.today, builder: (_, _) => const TodayScreen()),
@@ -63,8 +71,83 @@ final routerProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
-class _Starting extends StatelessWidget {
+/// Shown while startup work and the silent sign-in run. Blank for the first
+/// moment (usually all it takes), then says what it's waiting for, so a
+/// stall is never just an empty window. A startup failure shows the error
+/// and a retry button.
+class _Starting extends ConsumerStatefulWidget {
   const _Starting();
+
   @override
-  Widget build(BuildContext context) => const Scaffold(body: SizedBox.expand());
+  ConsumerState<_Starting> createState() => _StartingState();
+}
+
+class _StartingState extends ConsumerState<_Starting> {
+  static const _quietFor = Duration(milliseconds: 800);
+  late final Timer _timer;
+  bool _showStatus = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(_quietFor, () => setState(() => _showStatus = true));
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final startup = ref.watch(startupProvider);
+    final c = context.jp;
+    final text = Theme.of(context).textTheme;
+
+    final Widget body;
+    if (startup.hasError) {
+      body = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('JournalPlan couldn’t open its data', style: text.headlineSmall),
+          const SizedBox(height: 12),
+          SelectableText(
+            '${startup.error}',
+            textAlign: TextAlign.center,
+            style: text.bodySmall,
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: () => ref.invalidate(startupProvider),
+            child: const Text('Try again'),
+          ),
+        ],
+      );
+    } else if (_showStatus) {
+      body = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox.square(
+            dimension: 20,
+            child: CircularProgressIndicator(strokeWidth: 2, color: c.teal),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            startup.isLoading
+                ? 'Opening your planner…'
+                : 'Checking your Google sign-in…',
+            style: text.bodyMedium?.copyWith(color: c.inkMuted),
+          ),
+        ],
+      );
+    } else {
+      body = const SizedBox.shrink();
+    }
+    return Scaffold(
+      body: Center(
+        child: Padding(padding: const EdgeInsets.all(24), child: body),
+      ),
+    );
+  }
 }
