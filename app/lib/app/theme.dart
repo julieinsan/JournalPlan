@@ -87,7 +87,11 @@ class JpColors extends ThemeExtension<JpColors> {
 abstract final class JpTokens {
   static const double radius = 12;
   static const double hairlineWidth = 1;
+
+  /// Smallest tap target on Mac and iPad (Apple's 44 pt). Android uses
+  /// Material's 48 dp; read [JpThemeX.tapTarget] rather than this.
   static const double minTapTarget = 44;
+  static const double minTapTargetAndroid = 48;
   static const Duration motionShort = Duration(milliseconds: 150);
   static const Duration motionMedium = Duration(milliseconds: 250);
   static const Curve motionCurve = Curves.easeOut;
@@ -102,6 +106,11 @@ abstract final class JpFonts {
 
 extension JpThemeX on BuildContext {
   JpColors get jp => Theme.of(this).extension<JpColors>()!;
+
+  /// Smallest tap target for this platform: 48 on Android, 44 elsewhere.
+  double get tapTarget => Theme.of(this).platform == TargetPlatform.android
+      ? JpTokens.minTapTargetAndroid
+      : JpTokens.minTapTarget;
 }
 
 ThemeData buildTheme(Brightness brightness) {

@@ -9,7 +9,7 @@ import '../app/theme.dart';
 /// Unchecking drains it the same way. With the system's reduce-motion
 /// setting on, it switches instantly.
 ///
-/// The box is 22 px inside a 44 px tap target. Space or Enter toggles it
+/// The box is 22 px inside a 44 px tap target (48 on Android). Space or Enter toggles it
 /// when focused.
 class InkCheckbox extends StatefulWidget {
   const InkCheckbox({
@@ -72,7 +72,7 @@ class InkCheckboxState extends State<InkCheckbox>
       excludeSemantics: true,
       onTap: () => widget.onChanged(!widget.value),
       child: SizedBox.square(
-        dimension: JpTokens.minTapTarget,
+        dimension: context.tapTarget,
         child: InkResponse(
           focusNode: widget.focusNode,
           radius: 20,

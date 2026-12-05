@@ -48,7 +48,7 @@ class HabitCountCheck extends StatelessWidget {
       onTap: onTap,
       excludeSemantics: true,
       child: SizedBox.square(
-        dimension: JpTokens.minTapTarget,
+        dimension: context.tapTarget,
         child: InkResponse(
           radius: 20,
           onTap: onTap,

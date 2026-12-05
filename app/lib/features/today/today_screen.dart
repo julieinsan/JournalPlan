@@ -160,9 +160,9 @@ class TodayScreen extends ConsumerWidget {
                                 : TextButton(
                                     onPressed: () => onSelect(today),
                                     style: TextButton.styleFrom(
-                                      minimumSize: const Size(
-                                        JpTokens.minTapTarget,
-                                        JpTokens.minTapTarget,
+                                      minimumSize: Size(
+                                        context.tapTarget,
+                                        context.tapTarget,
                                       ),
                                     ),
                                     child: const Text('Today'),
@@ -286,7 +286,12 @@ class _Footer extends ConsumerWidget {
           onPressed: () => context.go(Routes.settings),
           icon: const Icon(Icons.settings_outlined, size: 18),
           label: const Text('Settings'),
-          style: TextButton.styleFrom(foregroundColor: c.inkMuted),
+          style: TextButton.styleFrom(
+            foregroundColor: c.inkMuted,
+            minimumSize: Size(context.tapTarget, context.tapTarget),
+            // Desktop's compact density would shave 8 px off the minimum.
+            visualDensity: VisualDensity.standard,
+          ),
         ),
       ],
     );

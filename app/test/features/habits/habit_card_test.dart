@@ -289,12 +289,34 @@ void main() {
     expect(completed, ['2026-12-06']);
   });
 
-  testWidgets('tap targets and contrast with habits listed', (tester) async {
+  testWidgets('Android: 48 px tap targets and contrast with habits listed', (
+    tester,
+  ) async {
     await _pump(tester, size: const Size(412, 1100), seed: _seedWeek);
-    // 44 px, the JpTokens.minTapTarget the to-do checkbox also uses.
-    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(textContrastGuideline));
+    expect(tester.getSize(find.byType(InkCheckbox).first), const Size(48, 48));
   });
+
+  testWidgets(
+    'Mac and iPad: checks keep the 44 px Apple target',
+    (tester) async {
+      await _pump(tester, size: const Size(1280, 900), seed: _seedWeek);
+      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      expect(
+        tester.getSize(find.byType(InkCheckbox).first),
+        const Size(44, 44),
+      );
+      expect(
+        tester.getSize(find.byType(HabitCountCheck).first),
+        const Size(44, 44),
+      );
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.macOS,
+      TargetPlatform.iOS,
+    }),
+  );
 
   testWidgets('narrow phone: the grid fits without overflow', (tester) async {
     await _pump(tester, size: const Size(360, 1100), seed: _seedWeek);

@@ -100,9 +100,9 @@ class WeekNavButton extends StatelessWidget {
     icon: Icon(forward ? Icons.chevron_right : Icons.chevron_left),
     tooltip: forward ? 'Next week' : 'Previous week',
     color: context.jp.inkMuted,
-    constraints: const BoxConstraints(
-      minWidth: JpTokens.minTapTarget,
-      minHeight: JpTokens.minTapTarget,
+    constraints: BoxConstraints(
+      minWidth: context.tapTarget,
+      minHeight: context.tapTarget,
     ),
     // Calendar arithmetic, not Duration, so DST changes can't shift the day.
     onPressed: () => onSelect(
