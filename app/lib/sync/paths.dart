@@ -8,3 +8,7 @@ String dayFilePath(String dateKey) =>
 
 /// The habit library (and, later, reminder times and theme).
 const String settingsFilePath = 'settings.json';
+
+/// `2026/journal/2026-12-03.md` for the date key `2026-12-03`.
+String journalFilePath(String dateKey) =>
+    '${dateKey.substring(0, 4)}/journal/$dateKey.md';

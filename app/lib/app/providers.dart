@@ -8,7 +8,9 @@ import '../core/device_id.dart';
 import '../core/hlc.dart';
 import '../data/db/database.dart';
 import '../data/models/habit_week.dart';
+import '../data/repositories/day_repository.dart';
 import '../data/repositories/habit_repository.dart';
+import '../data/repositories/journal_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../data/repositories/todo_repository.dart';
 import '../features/habits/week_chime.dart';
@@ -150,3 +152,25 @@ final weekChimeEnabledProvider = StreamProvider<bool>(
 );
 
 final chimeProvider = Provider<Chime>((ref) => AssetChime());
+
+final journalRepositoryProvider = Provider<JournalRepository>(
+  (ref) => JournalRepository(
+    ref.watch(databaseProvider),
+    ref.watch(hlcProvider),
+    now: ref.watch(clockProvider),
+  ),
+);
+
+final dayRepositoryProvider = Provider<DayRepository>(
+  (ref) => DayRepository(
+    ref.watch(databaseProvider),
+    ref.watch(hlcProvider),
+    now: ref.watch(clockProvider),
+  ),
+);
+
+/// Mood and gratitude of one day, keyed by date key; null before either
+/// is set.
+final dayProvider = StreamProvider.family<Day?, String>(
+  (ref, date) => ref.watch(dayRepositoryProvider).watchDay(date),
+);

@@ -11,6 +11,7 @@ import '../../auth/auth_providers.dart';
 import '../../auth/auth_service.dart';
 import '../../core/dates.dart';
 import '../habits/habit_card.dart';
+import '../journal/journal_card.dart';
 import '../todos/todo_card.dart';
 import '../../widgets/week_strip.dart';
 
@@ -22,8 +23,8 @@ const double twoColumnBreakpoint = 900;
 /// the date heading, so the seven days get the full width.
 const double compactBreakpoint = 600;
 
-/// The daily page. M1.3: to-dos and habits are live; the other blocks
-/// still show their empty state.
+/// The daily page. M1.4: to-dos, habits, journal and mood are live;
+/// priorities and the prompt still show their empty state.
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
 
@@ -49,11 +50,9 @@ class TodayScreen extends ConsumerWidget {
       empty: 'Prompts arrive in a later phase.',
       accent: _Accent.coral,
     );
-    final journal = const _Block(
-      key: Key('block-journal'),
-      title: 'Journal',
-      empty: 'How did today go?',
-      minHeight: 160,
+    final journal = JournalCard(
+      key: ValueKey('journal-${dateKey(selected)}'),
+      date: selected,
     );
 
     return Scaffold(
@@ -198,13 +197,11 @@ class _Block extends StatelessWidget {
     required this.title,
     required this.empty,
     this.accent = _Accent.none,
-    this.minHeight = 120,
   });
 
   final String title;
   final String empty;
   final _Accent accent;
-  final double minHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -217,10 +214,7 @@ class _Block extends StatelessWidget {
 
     return Card(
       child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minHeight: minHeight,
-          minWidth: double.infinity,
-        ),
+        constraints: BoxConstraints(minHeight: 120, minWidth: double.infinity),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
