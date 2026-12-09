@@ -27,7 +27,8 @@ If this plan and the spec disagree on *what* to build, the spec wins. This file 
 | ✅ | M1.2 to-dos and the daily page; runs on Mac, iPad and phone (Dec 4). Overnight carry-over covered by tests, not yet seen on a device |
 | ✅ | M1.3 habits: library, one-tap checks, weekly grid, chime; runs on Mac, iPad and phone (Dec 4). A full real week (Monday rollover, chime) is being checked during M1.4 |
 | ✅ | M1.4 journal and mood: guiding question, autosaving journal, mood 1–5, gratitude line; survives kill-and-reopen on Mac, iPad and phone (Dec 5) |
-| ⏭ | **Next: M1.5 weekly setup** |
+| ✅ | M1.5 weekly setup: look back, choose habits (soft limit 5), top 3 with a free-text goal, creative themes preview; resumable draft; the week's habits and top 3 show on Today. Seen working on the Mac (Dec 9); iPad and phone not yet checked |
+| ⏭ | **Next: M1.6 sync engine** |
 
 ### Rough timeline (estimate, not a commitment)
 
