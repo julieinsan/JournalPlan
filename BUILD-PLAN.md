@@ -28,8 +28,8 @@ If this plan and the spec disagree on *what* to build, the spec wins. This file 
 | ✅ | M1.3 habits: library, one-tap checks, weekly grid, chime; runs on Mac, iPad and phone (Dec 4). A full real week (Monday rollover, chime) is being checked during M1.4 |
 | ✅ | M1.4 journal and mood: guiding question, autosaving journal, mood 1–5, gratitude line; survives kill-and-reopen on Mac, iPad and phone (Dec 5) |
 | ✅ | M1.5 weekly setup: look back, choose habits (soft limit 5), top 3 with a free-text goal, creative themes preview; resumable draft; the week's habits and top 3 show on Today. Seen working on the Mac (Dec 9); iPad and phone not yet checked |
-| 🔍 | M1.6 sync engine built on branch `m1.6-sync` (Dec 9): per-item merge, journal conflict copies and merge view, status line with details, Android background job, `docs/SYNC-FORMAT.md`. 375 tests incl. 1,000 randomized fault-injected runs; real-Drive run passes. Waiting for Julie's two-device exercise |
-| ⏭ | **Next: M1.6 two-device check, then M1.7 voice capture** |
+| ✅ | M1.6 sync engine: per-item merge, journal conflict copies and merge view, status line with details, Android background job, `docs/SYNC-FORMAT.md`. 375 tests incl. 1,000 randomized fault-injected runs; real-Drive run passes. Two-device exercise (airplane mode, to-dos, mood/gratitude, journal conflict) passed on Mac and phone (Dec 9); iPad not yet checked |
+| ⏭ | **Next: M1.7 voice capture, basic (runs S3, S4)** |
 
 ### Rough timeline (estimate, not a commitment)
 
