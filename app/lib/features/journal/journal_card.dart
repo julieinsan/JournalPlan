@@ -13,7 +13,9 @@ import '../../app/theme.dart';
 import '../../core/autosave.dart';
 import '../../core/dates.dart';
 import '../../data/repositories/day_repository.dart';
+import '../../data/db/database.dart';
 import 'guiding_questions.dart';
+import 'journal_merge_screen.dart';
 
 /// The journal block of the daily page for [date]: the day's guiding
 /// question, free writing in the serif, then mood (1–5) and one
@@ -77,24 +79,66 @@ class _JournalCardState extends ConsumerState<JournalCard> {
     _load();
   }
 
-  /// Reads the stored text once; from then on the fields own it. (Edits
-  /// arriving by sync while the day is open come with M1.6.)
+  /// The stamp of the entry version the text field stands on; saves pass
+  /// it so a version that arrived by sync meanwhile is kept, not
+  /// overwritten unseen.
+  String? _base;
+  StreamSubscription<JournalEntry?>? _entrySub;
+  StreamSubscription<Day?>? _daySub;
+
+  /// Reads the stored text; from then on the fields own it, except that
+  /// edits arriving by sync replace text that has no unsaved typing.
   Future<void> _load() async {
     // Captured here: ref can't be used in dispose, where the last save runs.
     final journal = ref.read(journalRepositoryProvider);
     final days = ref.read(dayRepositoryProvider);
     final key = _key;
-    final (body, day) = await (journal.body(key), days.day(key)).wait;
+    final (row, day) = await (journal.entryRow(key), days.day(key)).wait;
     if (!mounted) return;
+    final body = row == null || row.deletedAt != null ? '' : row.bodyMarkdown;
     setState(() {
+      _base = row?.updatedAt;
       _body.text = body;
       _gratitude.text = day?.gratitude ?? '';
-      _bodySave = Autosave(initial: body, save: (v) => journal.save(key, v));
+      _bodySave = Autosave(
+        initial: body,
+        save: (v) async => _base = await journal.save(key, v, basedOn: _base),
+      );
       _gratitudeSave = Autosave(
         initial: _gratitude.text,
         save: (v) => days.setGratitude(key, v),
       );
     });
+    _entrySub = journal.watchEntryRow(key).listen(_entryChanged);
+    _daySub = days.watchDay(key).listen(_dayChanged);
+  }
+
+  void _entryChanged(JournalEntry? row) {
+    final save = _bodySave;
+    if (row == null || row.updatedAt == _base || save == null) return;
+    if (!save.idle) return; // the next save keeps it as a conflict copy
+    final body = row.deletedAt != null ? '' : row.bodyMarkdown;
+    _base = row.updatedAt;
+    if (body == _body.text) return;
+    save.replaced(body);
+    _replaceText(_body, body);
+  }
+
+  void _dayChanged(Day? day) {
+    final save = _gratitudeSave;
+    final value = day?.gratitude ?? '';
+    if (save == null || !save.idle || value == _gratitude.text) return;
+    save.replaced(value);
+    _replaceText(_gratitude, value);
+  }
+
+  /// Swaps the text, keeping the cursor where it was if it still fits.
+  static void _replaceText(TextEditingController c, String text) {
+    final offset = c.selection.baseOffset.clamp(0, text.length);
+    c.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: offset),
+    );
   }
 
   Future<void> _flush() async {
@@ -109,6 +153,8 @@ class _JournalCardState extends ConsumerState<JournalCard> {
     // Leaving the day (or the screen): store what's typed. The repository
     // and database outlive this widget, so the save completes.
     _flush();
+    _entrySub?.cancel();
+    _daySub?.cancel();
     _bodySave?.dispose();
     _gratitudeSave?.dispose();
     _lifecycle.dispose();
@@ -268,6 +314,7 @@ class _JournalCardState extends ConsumerState<JournalCard> {
                 ],
               ),
               const SizedBox(height: 12),
+              if (!upcoming) JournalConflictBanner(date: _key),
               content,
             ],
           ),

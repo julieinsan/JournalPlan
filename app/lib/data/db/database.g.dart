@@ -1678,6 +1678,17 @@ class $DaysTable extends Days with TableInfo<$DaysTable, Day> {
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _fieldStampsMeta = const VerificationMeta(
+    'fieldStamps',
+  );
+  @override
+  late final GeneratedColumn<String> fieldStamps = GeneratedColumn<String>(
+    'field_stamps',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1690,6 +1701,7 @@ class $DaysTable extends Days with TableInfo<$DaysTable, Day> {
     promptId,
     promptStatus,
     rerollUsed,
+    fieldStamps,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1771,6 +1783,15 @@ class $DaysTable extends Days with TableInfo<$DaysTable, Day> {
         rerollUsed.isAcceptableOrUnknown(data['reroll_used']!, _rerollUsedMeta),
       );
     }
+    if (data.containsKey('field_stamps')) {
+      context.handle(
+        _fieldStampsMeta,
+        fieldStamps.isAcceptableOrUnknown(
+          data['field_stamps']!,
+          _fieldStampsMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1820,6 +1841,10 @@ class $DaysTable extends Days with TableInfo<$DaysTable, Day> {
         DriftSqlType.bool,
         data['${effectivePrefix}reroll_used'],
       )!,
+      fieldStamps: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}field_stamps'],
+      ),
     );
   }
 
@@ -1842,6 +1867,13 @@ class Day extends DataClass implements Insertable<Day> {
   final String? promptId;
   final String promptStatus;
   final bool rerollUsed;
+
+  /// JSON object: field name → HLC stamp of that field's last edit, e.g.
+  /// `{"mood": "2026-12-03T…-mac-1a2b"}` (schema v3). Sync merges mood and
+  /// gratitude separately, so a mood set on the phone and a gratitude line
+  /// typed on the Mac both survive. Null on rows from before v3: every
+  /// field then counts as stamped with [updatedAt].
+  final String? fieldStamps;
   const Day({
     required this.id,
     required this.updatedAt,
@@ -1853,6 +1885,7 @@ class Day extends DataClass implements Insertable<Day> {
     this.promptId,
     required this.promptStatus,
     required this.rerollUsed,
+    this.fieldStamps,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1875,6 +1908,9 @@ class Day extends DataClass implements Insertable<Day> {
     }
     map['prompt_status'] = Variable<String>(promptStatus);
     map['reroll_used'] = Variable<bool>(rerollUsed);
+    if (!nullToAbsent || fieldStamps != null) {
+      map['field_stamps'] = Variable<String>(fieldStamps);
+    }
     return map;
   }
 
@@ -1896,6 +1932,9 @@ class Day extends DataClass implements Insertable<Day> {
           : Value(promptId),
       promptStatus: Value(promptStatus),
       rerollUsed: Value(rerollUsed),
+      fieldStamps: fieldStamps == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fieldStamps),
     );
   }
 
@@ -1915,6 +1954,7 @@ class Day extends DataClass implements Insertable<Day> {
       promptId: serializer.fromJson<String?>(json['promptId']),
       promptStatus: serializer.fromJson<String>(json['promptStatus']),
       rerollUsed: serializer.fromJson<bool>(json['rerollUsed']),
+      fieldStamps: serializer.fromJson<String?>(json['fieldStamps']),
     );
   }
   @override
@@ -1931,6 +1971,7 @@ class Day extends DataClass implements Insertable<Day> {
       'promptId': serializer.toJson<String?>(promptId),
       'promptStatus': serializer.toJson<String>(promptStatus),
       'rerollUsed': serializer.toJson<bool>(rerollUsed),
+      'fieldStamps': serializer.toJson<String?>(fieldStamps),
     };
   }
 
@@ -1945,6 +1986,7 @@ class Day extends DataClass implements Insertable<Day> {
     Value<String?> promptId = const Value.absent(),
     String? promptStatus,
     bool? rerollUsed,
+    Value<String?> fieldStamps = const Value.absent(),
   }) => Day(
     id: id ?? this.id,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -1956,6 +1998,7 @@ class Day extends DataClass implements Insertable<Day> {
     promptId: promptId.present ? promptId.value : this.promptId,
     promptStatus: promptStatus ?? this.promptStatus,
     rerollUsed: rerollUsed ?? this.rerollUsed,
+    fieldStamps: fieldStamps.present ? fieldStamps.value : this.fieldStamps,
   );
   Day copyWithCompanion(DaysCompanion data) {
     return Day(
@@ -1973,6 +2016,9 @@ class Day extends DataClass implements Insertable<Day> {
       rerollUsed: data.rerollUsed.present
           ? data.rerollUsed.value
           : this.rerollUsed,
+      fieldStamps: data.fieldStamps.present
+          ? data.fieldStamps.value
+          : this.fieldStamps,
     );
   }
 
@@ -1988,7 +2034,8 @@ class Day extends DataClass implements Insertable<Day> {
           ..write('gratitude: $gratitude, ')
           ..write('promptId: $promptId, ')
           ..write('promptStatus: $promptStatus, ')
-          ..write('rerollUsed: $rerollUsed')
+          ..write('rerollUsed: $rerollUsed, ')
+          ..write('fieldStamps: $fieldStamps')
           ..write(')'))
         .toString();
   }
@@ -2005,6 +2052,7 @@ class Day extends DataClass implements Insertable<Day> {
     promptId,
     promptStatus,
     rerollUsed,
+    fieldStamps,
   );
   @override
   bool operator ==(Object other) =>
@@ -2019,7 +2067,8 @@ class Day extends DataClass implements Insertable<Day> {
           other.gratitude == this.gratitude &&
           other.promptId == this.promptId &&
           other.promptStatus == this.promptStatus &&
-          other.rerollUsed == this.rerollUsed);
+          other.rerollUsed == this.rerollUsed &&
+          other.fieldStamps == this.fieldStamps);
 }
 
 class DaysCompanion extends UpdateCompanion<Day> {
@@ -2033,6 +2082,7 @@ class DaysCompanion extends UpdateCompanion<Day> {
   final Value<String?> promptId;
   final Value<String> promptStatus;
   final Value<bool> rerollUsed;
+  final Value<String?> fieldStamps;
   final Value<int> rowid;
   const DaysCompanion({
     this.id = const Value.absent(),
@@ -2045,6 +2095,7 @@ class DaysCompanion extends UpdateCompanion<Day> {
     this.promptId = const Value.absent(),
     this.promptStatus = const Value.absent(),
     this.rerollUsed = const Value.absent(),
+    this.fieldStamps = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   DaysCompanion.insert({
@@ -2058,6 +2109,7 @@ class DaysCompanion extends UpdateCompanion<Day> {
     this.promptId = const Value.absent(),
     this.promptStatus = const Value.absent(),
     this.rerollUsed = const Value.absent(),
+    this.fieldStamps = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        updatedAt = Value(updatedAt),
@@ -2074,6 +2126,7 @@ class DaysCompanion extends UpdateCompanion<Day> {
     Expression<String>? promptId,
     Expression<String>? promptStatus,
     Expression<bool>? rerollUsed,
+    Expression<String>? fieldStamps,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2087,6 +2140,7 @@ class DaysCompanion extends UpdateCompanion<Day> {
       if (promptId != null) 'prompt_id': promptId,
       if (promptStatus != null) 'prompt_status': promptStatus,
       if (rerollUsed != null) 'reroll_used': rerollUsed,
+      if (fieldStamps != null) 'field_stamps': fieldStamps,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2102,6 +2156,7 @@ class DaysCompanion extends UpdateCompanion<Day> {
     Value<String?>? promptId,
     Value<String>? promptStatus,
     Value<bool>? rerollUsed,
+    Value<String?>? fieldStamps,
     Value<int>? rowid,
   }) {
     return DaysCompanion(
@@ -2115,6 +2170,7 @@ class DaysCompanion extends UpdateCompanion<Day> {
       promptId: promptId ?? this.promptId,
       promptStatus: promptStatus ?? this.promptStatus,
       rerollUsed: rerollUsed ?? this.rerollUsed,
+      fieldStamps: fieldStamps ?? this.fieldStamps,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2152,6 +2208,9 @@ class DaysCompanion extends UpdateCompanion<Day> {
     if (rerollUsed.present) {
       map['reroll_used'] = Variable<bool>(rerollUsed.value);
     }
+    if (fieldStamps.present) {
+      map['field_stamps'] = Variable<String>(fieldStamps.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2171,6 +2230,7 @@ class DaysCompanion extends UpdateCompanion<Day> {
           ..write('promptId: $promptId, ')
           ..write('promptStatus: $promptStatus, ')
           ..write('rerollUsed: $rerollUsed, ')
+          ..write('fieldStamps: $fieldStamps, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4651,6 +4711,18 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxData> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _versionMeta = const VerificationMeta(
+    'version',
+  );
+  @override
+  late final GeneratedColumn<int> version = GeneratedColumn<int>(
+    'version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4658,6 +4730,7 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxData> {
     enqueuedAt,
     attempts,
     lastError,
+    version,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4702,6 +4775,12 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxData> {
         lastError.isAcceptableOrUnknown(data['last_error']!, _lastErrorMeta),
       );
     }
+    if (data.containsKey('version')) {
+      context.handle(
+        _versionMeta,
+        version.isAcceptableOrUnknown(data['version']!, _versionMeta),
+      );
+    }
     return context;
   }
 
@@ -4731,6 +4810,10 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxData> {
         DriftSqlType.string,
         data['${effectivePrefix}last_error'],
       ),
+      version: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version'],
+      )!,
     );
   }
 
@@ -4743,17 +4826,23 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxData> {
 class OutboxData extends DataClass implements Insertable<OutboxData> {
   final int id;
 
-  /// Drive path relative to `JournalPlan/`, e.g. `days/2026-12-03.json`.
+  /// Drive path relative to `JournalPlan/`, e.g. `2026/days/2026-12-03.json`.
   final String filePath;
   final DateTime enqueuedAt;
   final int attempts;
   final String? lastError;
+
+  /// Bumped every time the file is queued again (schema v3). The sync
+  /// engine removes the row only if this is unchanged since it read the
+  /// file's contents, so an edit made during an upload is not dropped.
+  final int version;
   const OutboxData({
     required this.id,
     required this.filePath,
     required this.enqueuedAt,
     required this.attempts,
     this.lastError,
+    required this.version,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4765,6 +4854,7 @@ class OutboxData extends DataClass implements Insertable<OutboxData> {
     if (!nullToAbsent || lastError != null) {
       map['last_error'] = Variable<String>(lastError);
     }
+    map['version'] = Variable<int>(version);
     return map;
   }
 
@@ -4777,6 +4867,7 @@ class OutboxData extends DataClass implements Insertable<OutboxData> {
       lastError: lastError == null && nullToAbsent
           ? const Value.absent()
           : Value(lastError),
+      version: Value(version),
     );
   }
 
@@ -4791,6 +4882,7 @@ class OutboxData extends DataClass implements Insertable<OutboxData> {
       enqueuedAt: serializer.fromJson<DateTime>(json['enqueuedAt']),
       attempts: serializer.fromJson<int>(json['attempts']),
       lastError: serializer.fromJson<String?>(json['lastError']),
+      version: serializer.fromJson<int>(json['version']),
     );
   }
   @override
@@ -4802,6 +4894,7 @@ class OutboxData extends DataClass implements Insertable<OutboxData> {
       'enqueuedAt': serializer.toJson<DateTime>(enqueuedAt),
       'attempts': serializer.toJson<int>(attempts),
       'lastError': serializer.toJson<String?>(lastError),
+      'version': serializer.toJson<int>(version),
     };
   }
 
@@ -4811,12 +4904,14 @@ class OutboxData extends DataClass implements Insertable<OutboxData> {
     DateTime? enqueuedAt,
     int? attempts,
     Value<String?> lastError = const Value.absent(),
+    int? version,
   }) => OutboxData(
     id: id ?? this.id,
     filePath: filePath ?? this.filePath,
     enqueuedAt: enqueuedAt ?? this.enqueuedAt,
     attempts: attempts ?? this.attempts,
     lastError: lastError.present ? lastError.value : this.lastError,
+    version: version ?? this.version,
   );
   OutboxData copyWithCompanion(OutboxCompanion data) {
     return OutboxData(
@@ -4827,6 +4922,7 @@ class OutboxData extends DataClass implements Insertable<OutboxData> {
           : this.enqueuedAt,
       attempts: data.attempts.present ? data.attempts.value : this.attempts,
       lastError: data.lastError.present ? data.lastError.value : this.lastError,
+      version: data.version.present ? data.version.value : this.version,
     );
   }
 
@@ -4837,14 +4933,15 @@ class OutboxData extends DataClass implements Insertable<OutboxData> {
           ..write('filePath: $filePath, ')
           ..write('enqueuedAt: $enqueuedAt, ')
           ..write('attempts: $attempts, ')
-          ..write('lastError: $lastError')
+          ..write('lastError: $lastError, ')
+          ..write('version: $version')
           ..write(')'))
         .toString();
   }
 
   @override
   int get hashCode =>
-      Object.hash(id, filePath, enqueuedAt, attempts, lastError);
+      Object.hash(id, filePath, enqueuedAt, attempts, lastError, version);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -4853,7 +4950,8 @@ class OutboxData extends DataClass implements Insertable<OutboxData> {
           other.filePath == this.filePath &&
           other.enqueuedAt == this.enqueuedAt &&
           other.attempts == this.attempts &&
-          other.lastError == this.lastError);
+          other.lastError == this.lastError &&
+          other.version == this.version);
 }
 
 class OutboxCompanion extends UpdateCompanion<OutboxData> {
@@ -4862,12 +4960,14 @@ class OutboxCompanion extends UpdateCompanion<OutboxData> {
   final Value<DateTime> enqueuedAt;
   final Value<int> attempts;
   final Value<String?> lastError;
+  final Value<int> version;
   const OutboxCompanion({
     this.id = const Value.absent(),
     this.filePath = const Value.absent(),
     this.enqueuedAt = const Value.absent(),
     this.attempts = const Value.absent(),
     this.lastError = const Value.absent(),
+    this.version = const Value.absent(),
   });
   OutboxCompanion.insert({
     this.id = const Value.absent(),
@@ -4875,6 +4975,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxData> {
     required DateTime enqueuedAt,
     this.attempts = const Value.absent(),
     this.lastError = const Value.absent(),
+    this.version = const Value.absent(),
   }) : filePath = Value(filePath),
        enqueuedAt = Value(enqueuedAt);
   static Insertable<OutboxData> custom({
@@ -4883,6 +4984,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxData> {
     Expression<DateTime>? enqueuedAt,
     Expression<int>? attempts,
     Expression<String>? lastError,
+    Expression<int>? version,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -4890,6 +4992,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxData> {
       if (enqueuedAt != null) 'enqueued_at': enqueuedAt,
       if (attempts != null) 'attempts': attempts,
       if (lastError != null) 'last_error': lastError,
+      if (version != null) 'version': version,
     });
   }
 
@@ -4899,6 +5002,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxData> {
     Value<DateTime>? enqueuedAt,
     Value<int>? attempts,
     Value<String?>? lastError,
+    Value<int>? version,
   }) {
     return OutboxCompanion(
       id: id ?? this.id,
@@ -4906,6 +5010,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxData> {
       enqueuedAt: enqueuedAt ?? this.enqueuedAt,
       attempts: attempts ?? this.attempts,
       lastError: lastError ?? this.lastError,
+      version: version ?? this.version,
     );
   }
 
@@ -4927,6 +5032,9 @@ class OutboxCompanion extends UpdateCompanion<OutboxData> {
     if (lastError.present) {
       map['last_error'] = Variable<String>(lastError.value);
     }
+    if (version.present) {
+      map['version'] = Variable<int>(version.value);
+    }
     return map;
   }
 
@@ -4937,7 +5045,8 @@ class OutboxCompanion extends UpdateCompanion<OutboxData> {
           ..write('filePath: $filePath, ')
           ..write('enqueuedAt: $enqueuedAt, ')
           ..write('attempts: $attempts, ')
-          ..write('lastError: $lastError')
+          ..write('lastError: $lastError, ')
+          ..write('version: $version')
           ..write(')'))
         .toString();
   }
@@ -5208,6 +5317,17 @@ class $DriveFilesTable extends DriveFiles
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _contentMeta = const VerificationMeta(
+    'content',
+  );
+  @override
+  late final GeneratedColumn<String> content = GeneratedColumn<String>(
+    'content',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     path,
@@ -5215,6 +5335,7 @@ class $DriveFilesTable extends DriveFiles
     headRevisionId,
     md5,
     lastSyncedAt,
+    content,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -5271,6 +5392,12 @@ class $DriveFilesTable extends DriveFiles
         ),
       );
     }
+    if (data.containsKey('content')) {
+      context.handle(
+        _contentMeta,
+        content.isAcceptableOrUnknown(data['content']!, _contentMeta),
+      );
+    }
     return context;
   }
 
@@ -5300,6 +5427,10 @@ class $DriveFilesTable extends DriveFiles
         DriftSqlType.dateTime,
         data['${effectivePrefix}last_synced_at'],
       ),
+      content: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}content'],
+      ),
     );
   }
 
@@ -5315,12 +5446,18 @@ class DriveFile extends DataClass implements Insertable<DriveFile> {
   final String? headRevisionId;
   final String? md5;
   final DateTime? lastSyncedAt;
+
+  /// The file's text at [headRevisionId], as last downloaded or uploaded
+  /// (schema v3). The base for journal conflict detection, and where
+  /// fields written by newer builds are kept between syncs.
+  final String? content;
   const DriveFile({
     required this.path,
     required this.driveFileId,
     this.headRevisionId,
     this.md5,
     this.lastSyncedAt,
+    this.content,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -5336,6 +5473,9 @@ class DriveFile extends DataClass implements Insertable<DriveFile> {
     if (!nullToAbsent || lastSyncedAt != null) {
       map['last_synced_at'] = Variable<DateTime>(lastSyncedAt);
     }
+    if (!nullToAbsent || content != null) {
+      map['content'] = Variable<String>(content);
+    }
     return map;
   }
 
@@ -5350,6 +5490,9 @@ class DriveFile extends DataClass implements Insertable<DriveFile> {
       lastSyncedAt: lastSyncedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(lastSyncedAt),
+      content: content == null && nullToAbsent
+          ? const Value.absent()
+          : Value(content),
     );
   }
 
@@ -5364,6 +5507,7 @@ class DriveFile extends DataClass implements Insertable<DriveFile> {
       headRevisionId: serializer.fromJson<String?>(json['headRevisionId']),
       md5: serializer.fromJson<String?>(json['md5']),
       lastSyncedAt: serializer.fromJson<DateTime?>(json['lastSyncedAt']),
+      content: serializer.fromJson<String?>(json['content']),
     );
   }
   @override
@@ -5375,6 +5519,7 @@ class DriveFile extends DataClass implements Insertable<DriveFile> {
       'headRevisionId': serializer.toJson<String?>(headRevisionId),
       'md5': serializer.toJson<String?>(md5),
       'lastSyncedAt': serializer.toJson<DateTime?>(lastSyncedAt),
+      'content': serializer.toJson<String?>(content),
     };
   }
 
@@ -5384,6 +5529,7 @@ class DriveFile extends DataClass implements Insertable<DriveFile> {
     Value<String?> headRevisionId = const Value.absent(),
     Value<String?> md5 = const Value.absent(),
     Value<DateTime?> lastSyncedAt = const Value.absent(),
+    Value<String?> content = const Value.absent(),
   }) => DriveFile(
     path: path ?? this.path,
     driveFileId: driveFileId ?? this.driveFileId,
@@ -5392,6 +5538,7 @@ class DriveFile extends DataClass implements Insertable<DriveFile> {
         : this.headRevisionId,
     md5: md5.present ? md5.value : this.md5,
     lastSyncedAt: lastSyncedAt.present ? lastSyncedAt.value : this.lastSyncedAt,
+    content: content.present ? content.value : this.content,
   );
   DriveFile copyWithCompanion(DriveFilesCompanion data) {
     return DriveFile(
@@ -5406,6 +5553,7 @@ class DriveFile extends DataClass implements Insertable<DriveFile> {
       lastSyncedAt: data.lastSyncedAt.present
           ? data.lastSyncedAt.value
           : this.lastSyncedAt,
+      content: data.content.present ? data.content.value : this.content,
     );
   }
 
@@ -5416,14 +5564,21 @@ class DriveFile extends DataClass implements Insertable<DriveFile> {
           ..write('driveFileId: $driveFileId, ')
           ..write('headRevisionId: $headRevisionId, ')
           ..write('md5: $md5, ')
-          ..write('lastSyncedAt: $lastSyncedAt')
+          ..write('lastSyncedAt: $lastSyncedAt, ')
+          ..write('content: $content')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(path, driveFileId, headRevisionId, md5, lastSyncedAt);
+  int get hashCode => Object.hash(
+    path,
+    driveFileId,
+    headRevisionId,
+    md5,
+    lastSyncedAt,
+    content,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -5432,7 +5587,8 @@ class DriveFile extends DataClass implements Insertable<DriveFile> {
           other.driveFileId == this.driveFileId &&
           other.headRevisionId == this.headRevisionId &&
           other.md5 == this.md5 &&
-          other.lastSyncedAt == this.lastSyncedAt);
+          other.lastSyncedAt == this.lastSyncedAt &&
+          other.content == this.content);
 }
 
 class DriveFilesCompanion extends UpdateCompanion<DriveFile> {
@@ -5441,6 +5597,7 @@ class DriveFilesCompanion extends UpdateCompanion<DriveFile> {
   final Value<String?> headRevisionId;
   final Value<String?> md5;
   final Value<DateTime?> lastSyncedAt;
+  final Value<String?> content;
   final Value<int> rowid;
   const DriveFilesCompanion({
     this.path = const Value.absent(),
@@ -5448,6 +5605,7 @@ class DriveFilesCompanion extends UpdateCompanion<DriveFile> {
     this.headRevisionId = const Value.absent(),
     this.md5 = const Value.absent(),
     this.lastSyncedAt = const Value.absent(),
+    this.content = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   DriveFilesCompanion.insert({
@@ -5456,6 +5614,7 @@ class DriveFilesCompanion extends UpdateCompanion<DriveFile> {
     this.headRevisionId = const Value.absent(),
     this.md5 = const Value.absent(),
     this.lastSyncedAt = const Value.absent(),
+    this.content = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : path = Value(path),
        driveFileId = Value(driveFileId);
@@ -5465,6 +5624,7 @@ class DriveFilesCompanion extends UpdateCompanion<DriveFile> {
     Expression<String>? headRevisionId,
     Expression<String>? md5,
     Expression<DateTime>? lastSyncedAt,
+    Expression<String>? content,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -5473,6 +5633,7 @@ class DriveFilesCompanion extends UpdateCompanion<DriveFile> {
       if (headRevisionId != null) 'head_revision_id': headRevisionId,
       if (md5 != null) 'md5': md5,
       if (lastSyncedAt != null) 'last_synced_at': lastSyncedAt,
+      if (content != null) 'content': content,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -5483,6 +5644,7 @@ class DriveFilesCompanion extends UpdateCompanion<DriveFile> {
     Value<String?>? headRevisionId,
     Value<String?>? md5,
     Value<DateTime?>? lastSyncedAt,
+    Value<String?>? content,
     Value<int>? rowid,
   }) {
     return DriveFilesCompanion(
@@ -5491,6 +5653,7 @@ class DriveFilesCompanion extends UpdateCompanion<DriveFile> {
       headRevisionId: headRevisionId ?? this.headRevisionId,
       md5: md5 ?? this.md5,
       lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
+      content: content ?? this.content,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -5513,6 +5676,9 @@ class DriveFilesCompanion extends UpdateCompanion<DriveFile> {
     if (lastSyncedAt.present) {
       map['last_synced_at'] = Variable<DateTime>(lastSyncedAt.value);
     }
+    if (content.present) {
+      map['content'] = Variable<String>(content.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -5527,6 +5693,7 @@ class DriveFilesCompanion extends UpdateCompanion<DriveFile> {
           ..write('headRevisionId: $headRevisionId, ')
           ..write('md5: $md5, ')
           ..write('lastSyncedAt: $lastSyncedAt, ')
+          ..write('content: $content, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -6363,6 +6530,7 @@ typedef $$DaysTableCreateCompanionBuilder = DaysCompanion Function({
   Value<String?> promptId,
   Value<String> promptStatus,
   Value<bool> rerollUsed,
+  Value<String?> fieldStamps,
   Value<int> rowid,
 });
 typedef $$DaysTableUpdateCompanionBuilder = DaysCompanion Function({
@@ -6376,6 +6544,7 @@ typedef $$DaysTableUpdateCompanionBuilder = DaysCompanion Function({
   Value<String?> promptId,
   Value<String> promptStatus,
   Value<bool> rerollUsed,
+  Value<String?> fieldStamps,
   Value<int> rowid,
 });
 
@@ -6434,6 +6603,11 @@ class $$DaysTableFilterComposer extends Composer<_$AppDatabase, $DaysTable> {
 
   ColumnFilters<bool> get rerollUsed => $composableBuilder(
     column: $table.rerollUsed,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fieldStamps => $composableBuilder(
+    column: $table.fieldStamps,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -6495,6 +6669,11 @@ class $$DaysTableOrderingComposer extends Composer<_$AppDatabase, $DaysTable> {
     column: $table.rerollUsed,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get fieldStamps => $composableBuilder(
+    column: $table.fieldStamps,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$DaysTableAnnotationComposer
@@ -6539,6 +6718,11 @@ class $$DaysTableAnnotationComposer
     column: $table.rerollUsed,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get fieldStamps => $composableBuilder(
+    column: $table.fieldStamps,
+    builder: (column) => column,
+  );
 }
 
 class $$DaysTableTableManager
@@ -6579,6 +6763,7 @@ class $$DaysTableTableManager
                 Value<String?> promptId = const Value.absent(),
                 Value<String> promptStatus = const Value.absent(),
                 Value<bool> rerollUsed = const Value.absent(),
+                Value<String?> fieldStamps = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DaysCompanion(
                 id: id,
@@ -6591,6 +6776,7 @@ class $$DaysTableTableManager
                 promptId: promptId,
                 promptStatus: promptStatus,
                 rerollUsed: rerollUsed,
+                fieldStamps: fieldStamps,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -6605,6 +6791,7 @@ class $$DaysTableTableManager
                 Value<String?> promptId = const Value.absent(),
                 Value<String> promptStatus = const Value.absent(),
                 Value<bool> rerollUsed = const Value.absent(),
+                Value<String?> fieldStamps = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DaysCompanion.insert(
                 id: id,
@@ -6617,6 +6804,7 @@ class $$DaysTableTableManager
                 promptId: promptId,
                 promptStatus: promptStatus,
                 rerollUsed: rerollUsed,
+                fieldStamps: fieldStamps,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -7911,6 +8099,7 @@ typedef $$OutboxTableCreateCompanionBuilder = OutboxCompanion Function({
   required DateTime enqueuedAt,
   Value<int> attempts,
   Value<String?> lastError,
+  Value<int> version,
 });
 typedef $$OutboxTableUpdateCompanionBuilder = OutboxCompanion Function({
   Value<int> id,
@@ -7918,6 +8107,7 @@ typedef $$OutboxTableUpdateCompanionBuilder = OutboxCompanion Function({
   Value<DateTime> enqueuedAt,
   Value<int> attempts,
   Value<String?> lastError,
+  Value<int> version,
 });
 
 class $$OutboxTableFilterComposer
@@ -7951,6 +8141,11 @@ class $$OutboxTableFilterComposer
 
   ColumnFilters<String> get lastError => $composableBuilder(
     column: $table.lastError,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get version => $composableBuilder(
+    column: $table.version,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -7988,6 +8183,11 @@ class $$OutboxTableOrderingComposer
     column: $table.lastError,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$OutboxTableAnnotationComposer
@@ -8015,6 +8215,9 @@ class $$OutboxTableAnnotationComposer
 
   GeneratedColumn<String> get lastError =>
       $composableBuilder(column: $table.lastError, builder: (column) => column);
+
+  GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
 }
 
 class $$OutboxTableTableManager
@@ -8050,12 +8253,14 @@ class $$OutboxTableTableManager
                 Value<DateTime> enqueuedAt = const Value.absent(),
                 Value<int> attempts = const Value.absent(),
                 Value<String?> lastError = const Value.absent(),
+                Value<int> version = const Value.absent(),
               }) => OutboxCompanion(
                 id: id,
                 filePath: filePath,
                 enqueuedAt: enqueuedAt,
                 attempts: attempts,
                 lastError: lastError,
+                version: version,
               ),
           createCompanionCallback:
               ({
@@ -8064,12 +8269,14 @@ class $$OutboxTableTableManager
                 required DateTime enqueuedAt,
                 Value<int> attempts = const Value.absent(),
                 Value<String?> lastError = const Value.absent(),
+                Value<int> version = const Value.absent(),
               }) => OutboxCompanion.insert(
                 id: id,
                 filePath: filePath,
                 enqueuedAt: enqueuedAt,
                 attempts: attempts,
                 lastError: lastError,
+                version: version,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -8248,6 +8455,7 @@ typedef $$DriveFilesTableCreateCompanionBuilder = DriveFilesCompanion Function({
   Value<String?> headRevisionId,
   Value<String?> md5,
   Value<DateTime?> lastSyncedAt,
+  Value<String?> content,
   Value<int> rowid,
 });
 typedef $$DriveFilesTableUpdateCompanionBuilder = DriveFilesCompanion Function({
@@ -8256,6 +8464,7 @@ typedef $$DriveFilesTableUpdateCompanionBuilder = DriveFilesCompanion Function({
   Value<String?> headRevisionId,
   Value<String?> md5,
   Value<DateTime?> lastSyncedAt,
+  Value<String?> content,
   Value<int> rowid,
 });
 
@@ -8290,6 +8499,11 @@ class $$DriveFilesTableFilterComposer
 
   ColumnFilters<DateTime> get lastSyncedAt => $composableBuilder(
     column: $table.lastSyncedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get content => $composableBuilder(
+    column: $table.content,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -8327,6 +8541,11 @@ class $$DriveFilesTableOrderingComposer
     column: $table.lastSyncedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$DriveFilesTableAnnotationComposer
@@ -8358,6 +8577,9 @@ class $$DriveFilesTableAnnotationComposer
     column: $table.lastSyncedAt,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => column);
 }
 
 class $$DriveFilesTableTableManager
@@ -8396,6 +8618,7 @@ class $$DriveFilesTableTableManager
                 Value<String?> headRevisionId = const Value.absent(),
                 Value<String?> md5 = const Value.absent(),
                 Value<DateTime?> lastSyncedAt = const Value.absent(),
+                Value<String?> content = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DriveFilesCompanion(
                 path: path,
@@ -8403,6 +8626,7 @@ class $$DriveFilesTableTableManager
                 headRevisionId: headRevisionId,
                 md5: md5,
                 lastSyncedAt: lastSyncedAt,
+                content: content,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -8412,6 +8636,7 @@ class $$DriveFilesTableTableManager
                 Value<String?> headRevisionId = const Value.absent(),
                 Value<String?> md5 = const Value.absent(),
                 Value<DateTime?> lastSyncedAt = const Value.absent(),
+                Value<String?> content = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DriveFilesCompanion.insert(
                 path: path,
@@ -8419,6 +8644,7 @@ class $$DriveFilesTableTableManager
                 headRevisionId: headRevisionId,
                 md5: md5,
                 lastSyncedAt: lastSyncedAt,
+                content: content,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

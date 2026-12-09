@@ -5,6 +5,7 @@ import '../auth/auth_providers.dart';
 import 'providers.dart';
 import 'router.dart';
 import 'theme.dart';
+import '../sync/engine/sync_controller.dart';
 
 class JournalPlanApp extends ConsumerStatefulWidget {
   const JournalPlanApp({super.key, this.themeMode = ThemeMode.system});
@@ -35,7 +36,9 @@ class _JournalPlanAppState extends ConsumerState<JournalPlanApp> {
   Widget build(BuildContext context) {
     ref
       ..listen(startupProvider, (_, _) => _carryOver())
-      ..listen(todayProvider, (_, _) => _carryOver());
+      ..listen(todayProvider, (_, _) => _carryOver())
+      // Keeps sync running (triggers, timers) for as long as the app is.
+      ..listen(syncControllerProvider, (_, _) {});
     return MaterialApp.router(
       title: 'JournalPlan',
       debugShowCheckedModeBanner: false,

@@ -4,6 +4,8 @@ import 'package:uuid/uuid.dart';
 import '../../core/hlc.dart';
 import '../../sync/paths.dart';
 import '../db/database.dart';
+import '../db/outbox.dart';
+import '../models/field_stamps.dart';
 
 /// Lowest and highest mood.
 const int minMood = 1;
@@ -19,6 +21,8 @@ const int maxMood = 5;
 /// - Every change stamps the row and queues the day's file
 ///   (`YYYY/days/<date>.json`), which also holds that day's to-dos and
 ///   habit checks.
+/// - Each field carries its own edit stamp, so sync merges mood and
+///   gratitude separately.
 class DayRepository {
   DayRepository(this._db, this._hlc, {DateTime Function()? now})
     : _now = now ?? DateTime.now;
@@ -43,7 +47,12 @@ class DayRepository {
     if (mood != null && (mood < minMood || mood > maxMood)) {
       throw ArgumentError.value(mood, 'mood', 'must be $minMood–$maxMood');
     }
-    return _set(date, (d) => d?.mood == mood, DaysCompanion(mood: Value(mood)));
+    return _set(
+      date,
+      'mood',
+      (d) => d?.mood == mood,
+      DaysCompanion(mood: Value(mood)),
+    );
   }
 
   /// Sets [date]'s gratitude line. It is one line: line breaks become
@@ -53,40 +62,39 @@ class DayRepository {
     final value = (line == null || line.isEmpty) ? null : line;
     return _set(
       date,
+      'gratitude',
       (d) => d?.gratitude == value,
       DaysCompanion(gratitude: Value(value)),
     );
   }
 
+  /// Writes one field and its own stamp (see `days.field_stamps`).
   Future<void> _set(
     String date,
+    String field,
     bool Function(Day?) unchanged,
     DaysCompanion change,
   ) => _db.transaction(() async {
     final row = await day(date);
     if (unchanged(row)) return;
-    final stamp = change.copyWith(
-      updatedAt: Value(_hlc.next()),
+    final stamp = _hlc.next();
+    final stamps = row == null ? <String, String>{} : dayFieldStamps(row);
+    stamps[field] = stamp;
+    final write = change.copyWith(
+      updatedAt: Value(stamp),
       deviceId: Value(_hlc.deviceId),
+      fieldStamps: Value(encodeFieldStamps(stamps)),
     );
     if (row == null) {
       await _db
           .into(_db.days)
-          .insert(stamp.copyWith(id: Value(dayId(date)), date: Value(date)));
+          .insert(write.copyWith(id: Value(dayId(date)), date: Value(date)));
     } else {
       await (_db.update(
         _db.days,
-      )..where((d) => d.id.equals(row.id))).write(stamp);
+      )..where((d) => d.id.equals(row.id))).write(write);
     }
-    await _db
-        .into(_db.outbox)
-        .insert(
-          OutboxCompanion.insert(
-            filePath: dayFilePath(date),
-            enqueuedAt: _now(),
-          ),
-          mode: InsertMode.insertOrIgnore,
-        );
+    await enqueueFiles(_db, [dayFilePath(date)], _now());
   });
 
   SimpleSelectStatement<$DaysTable, Day> _day(String date) =>

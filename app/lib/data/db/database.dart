@@ -29,10 +29,18 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   /// The on-device database (Application Support / app documents).
-  factory AppDatabase.open() => AppDatabase(driftDatabase(name: 'journalplan'));
+  ///
+  /// Shared across isolates, so Android's background sync job and the app
+  /// can both have it open.
+  factory AppDatabase.open() => AppDatabase(
+    driftDatabase(
+      name: 'journalplan',
+      native: const DriftNativeOptions(shareAcrossIsolates: true),
+    ),
+  );
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   /// The highest `updatedAt` stamp in any synced table, or null when empty.
   /// Seeds the HLC at startup.
@@ -81,6 +89,12 @@ class AppDatabase extends _$AppDatabase {
         // M1.5 weekly setup.
         await m.addColumn(weeks, weeks.setupDoneAt);
         await _createWeekHabitsIndex();
+      }
+      if (from < 3) {
+        // M1.6 sync engine.
+        await m.addColumn(days, days.fieldStamps);
+        await m.addColumn(outbox, outbox.version);
+        await m.addColumn(driveFiles, driveFiles.content);
       }
     },
     beforeOpen: (details) async {

@@ -7,14 +7,13 @@ import 'package:go_router/go_router.dart';
 import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/theme.dart';
-import '../../auth/auth_providers.dart';
-import '../../auth/auth_service.dart';
 import '../../core/dates.dart';
 import '../habits/habit_card.dart';
 import '../journal/journal_card.dart';
 import '../todos/todo_card.dart';
 import '../week_setup/priorities_card.dart';
 import '../../widgets/week_strip.dart';
+import '../sync/sync_status.dart';
 
 /// Width at which the daily page switches to two columns
 /// (Mac and iPad landscape).
@@ -254,26 +253,19 @@ class _Block extends StatelessWidget {
   }
 }
 
-/// Drive status and the way into Settings, kept quiet at the bottom.
+/// Sync status and the way into Settings, kept quiet at the bottom.
 class _Footer extends ConsumerWidget {
   const _Footer();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.jp;
-    final status = switch (ref.watch(authStateProvider)) {
-      SignedIn(:final email) =>
-        'Google Drive${email == null ? '' : ' · $email'}',
-      _ => 'Offline: edits stay on this device',
-    };
     return Row(
       children: [
-        Expanded(
-          child: Text(
-            status,
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: c.inkMuted),
-            overflow: TextOverflow.ellipsis,
+        const Expanded(
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: SyncStatusButton(),
           ),
         ),
         TextButton.icon(

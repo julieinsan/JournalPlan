@@ -7,6 +7,7 @@ import '../../core/hlc.dart';
 import '../../core/streams.dart';
 import '../../sync/paths.dart';
 import '../db/database.dart';
+import '../db/outbox.dart';
 import '../models/habit_week.dart';
 import '../models/week_plan.dart';
 import 'week_repository.dart';
@@ -251,15 +252,6 @@ class HabitRepository {
         await _enqueue([settingsFilePath]);
       });
 
-  Future<void> _enqueue(Iterable<String> paths) async {
-    final at = _now();
-    for (final p in paths.toSet()) {
-      await _db
-          .into(_db.outbox)
-          .insert(
-            OutboxCompanion.insert(filePath: p, enqueuedAt: at),
-            mode: InsertMode.insertOrIgnore,
-          );
-    }
-  }
+  Future<void> _enqueue(Iterable<String> paths) =>
+      enqueueFiles(_db, paths, _now());
 }

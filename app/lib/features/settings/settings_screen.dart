@@ -14,6 +14,7 @@ import '../../auth/auth_providers.dart';
 import '../../auth/auth_service.dart';
 import '../../sync/drive/drive_gateway.dart';
 import '../habits/habit_library.dart';
+import '../sync/sync_status.dart';
 
 /// Settings: the habit library and week chime, the Google account and the
 /// Drive check, which writes
@@ -54,6 +55,8 @@ class SettingsScreen extends ConsumerWidget {
                       'Signed in${email == null ? '' : ' as $email'}',
                       key: const Key('account'),
                     ),
+                    const SizedBox(height: 4),
+                    const SyncStatusButton(),
                     const SizedBox(height: 12),
                     OutlinedButton(
                       onPressed: () => ref.read(authServiceProvider).signOut(),

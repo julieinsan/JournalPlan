@@ -74,6 +74,17 @@ class Autosave {
     _ceiling ??= Timer(maxWait, _run);
   }
 
+  /// True when nothing is typed-but-unsaved and no save is running: the
+  /// text can be replaced from outside (an edit that arrived by sync).
+  bool get idle => _pending == null && !_saving;
+
+  /// The stored text changed elsewhere (sync); [value] is now the saved
+  /// text. Only call when [idle].
+  void replaced(String value) {
+    assert(idle, 'replaced() while edits are unsaved');
+    _lastSaved = value;
+  }
+
   /// Saves any unsaved text now.
   Future<void> flush() {
     _run();

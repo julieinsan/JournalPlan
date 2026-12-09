@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'drive_gateway.dart';
@@ -25,30 +26,92 @@ class FakeDriveGateway implements DriveGateway {
   /// Another device signed in to the same account.
   FakeDriveGateway peer() => FakeDriveGateway._shared(_store, rootName, email);
 
+  /// The same account working under another root folder
+  /// (`JournalPlan-test/`, as the real-Drive tests do).
+  FakeDriveGateway peerWithRoot(String root) =>
+      FakeDriveGateway._shared(_store, root, email);
+
+  /// Test helper: the text of the non-trashed file at [path] (relative to
+  /// the root), or null.
+  String? readText(String path) {
+    var parent = _rootId();
+    final parts = path.split('/');
+    for (var i = 0; i < parts.length; i++) {
+      final m = _children(parent).where((f) => f.name == parts[i]).toList();
+      if (m.isEmpty) return null;
+      if (i == parts.length - 1) {
+        final b = m.first.bytes;
+        return b == null ? null : utf8.decode(b);
+      }
+      parent = m.first.id;
+    }
+    return null;
+  }
+
+  /// Test helper: writes [text] at [path] (relative to the root) as another
+  /// app or a hand edit would, creating folders and the file as needed.
+  Future<void> writeText(String path, String text) async {
+    final i = path.lastIndexOf('/');
+    final folder = await ensureFolder(i < 0 ? '' : path.substring(0, i));
+    final name = path.substring(i + 1);
+    final existing = await find(folder, name);
+    await upload(
+      fileId: existing?.id,
+      folderId: folder,
+      name: name,
+      bytes: Uint8List.fromList(utf8.encode(text)),
+    );
+  }
+
+  /// Test helper: how many non-trashed files called [name] exist anywhere.
+  int countNamed(String name) =>
+      _store.files.values.where((f) => !f.trashed && f.name == name).length;
+
   /// Number of API-like calls made, for tests that check batching.
   int get callCount => _store.calls;
 
   /// Test hook: the next call of any kind throws [error] once.
   void failNext(Object error) => _store.pendingFailure = error;
 
-  void _call() {
+  /// Test hook for this device only: called with the operation's name
+  /// (`upload`, `download`, `changes`, …) before it runs; a non-null result
+  /// is thrown instead of running it, like a dropped connection.
+  Object? Function(String op)? faultBefore;
+
+  /// Test hook for this device only: called after an upload or trash has
+  /// landed in Drive; a non-null result is thrown, as if the reply was lost
+  /// (or the app was killed) before the device could record it.
+  Object? Function(String op)? faultAfterWrite;
+
+  /// Test hook for this device only: awaited at the start of every upload,
+  /// e.g. to make an edit while the upload is "in flight".
+  Future<void> Function()? beforeUpload;
+
+  void _call([String op = '']) {
     _store.calls++;
     final f = _store.pendingFailure;
     if (f != null) {
       _store.pendingFailure = null;
       throw f;
     }
+    final g = faultBefore?.call(op);
+    if (g != null) throw g;
+  }
+
+  void _afterWrite(String op) {
+    final f = faultAfterWrite?.call(op);
+    if (f != null) throw f;
   }
 
   @override
   Future<String?> accountEmail() async {
-    _call();
+    _call('accountEmail');
     return email;
   }
 
   @override
   Future<String> ensureFolder(String path) async {
-    _call();
+    _call('ensureFolder');
     var parent = _rootId();
     for (final part in path.split('/').where((p) => p.isNotEmpty)) {
       final existing = _children(parent)
@@ -92,21 +155,21 @@ class FakeDriveGateway implements DriveGateway {
 
   @override
   Future<List<DriveEntry>> list(String folderId) async {
-    _call();
+    _call('list');
     _get(folderId);
     return [for (final f in _children(folderId)) f.entry];
   }
 
   @override
   Future<DriveEntry?> find(String folderId, String name) async {
-    _call();
+    _call('find');
     final m = _children(folderId).where((f) => f.name == name && !f.isFolder);
     return m.isEmpty ? null : m.first.entry;
   }
 
   @override
   Future<DriveDownload> download(String fileId) async {
-    _call();
+    _call('download');
     final f = _get(fileId);
     return DriveDownload(f.entry, Uint8List.fromList(f.bytes!));
   }
@@ -119,26 +182,31 @@ class FakeDriveGateway implements DriveGateway {
     required Uint8List bytes,
     String mimeType = 'application/json',
   }) async {
-    _call();
+    _call('upload');
+    await beforeUpload?.call();
     if (fileId == null) {
       _get(folderId);
-      return _create(name, folderId, bytes).entry;
+      final created = _create(name, folderId, bytes).entry;
+      _afterWrite('upload');
+      return created;
     }
     final f = _get(fileId)..write(bytes, ++_store.nextRev);
     _store.log.add(f.id);
+    _afterWrite('upload');
     return f.entry;
   }
 
   @override
   Future<void> trash(String fileId) async {
-    _call();
+    _call('trash');
     _get(fileId).trashed = true;
     _store.log.add(fileId);
+    _afterWrite('trash');
   }
 
   @override
   Future<String> startPageToken() async {
-    _call();
+    _call('startPageToken');
     return '${_store.log.length}';
   }
 
@@ -147,7 +215,7 @@ class FakeDriveGateway implements DriveGateway {
 
   @override
   Future<ChangesPage> changes(String pageToken) async {
-    _call();
+    _call('changes');
     final start = int.parse(pageToken);
     final end = (start + pageSize).clamp(0, _store.log.length);
     final out = <DriveChange>[];

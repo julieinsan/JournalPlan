@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app/app.dart';
 import 'app/providers.dart';
 import 'data/db/database.dart';
+import 'sync/engine/background_sync.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -12,6 +13,8 @@ Future<void> main() async {
   // Nothing is awaited on the database here: the first frame comes first,
   // and startupProvider does the rest behind the starting screen.
   final db = AppDatabase.open();
+  // Android only; not awaited, so it never holds up the first frame.
+  scheduleBackgroundSync();
   runApp(
     ProviderScope(
       overrides: [databaseProvider.overrideWithValue(db)],

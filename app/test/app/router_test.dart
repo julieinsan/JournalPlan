@@ -103,7 +103,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(auth.signInCalls, 1);
         expect(find.byKey(const Key('block-todos')), findsOneWidget);
-        expect(find.textContaining('julie@example.com'), findsOneWidget);
+        expect(find.byKey(const Key('sync-status')), findsOneWidget);
       },
     );
 

@@ -5,6 +5,7 @@ import '../../core/dates.dart';
 import '../../core/hlc.dart';
 import '../../sync/paths.dart';
 import '../db/database.dart';
+import '../db/outbox.dart';
 
 /// To-dos: the only code that writes the `todos` table.
 ///
@@ -233,15 +234,6 @@ class TodoRepository {
         ),
       );
 
-  Future<void> _enqueue(Iterable<String> dates) async {
-    final at = _now();
-    for (final d in dates.toSet()) {
-      await _db
-          .into(_db.outbox)
-          .insert(
-            OutboxCompanion.insert(filePath: dayFilePath(d), enqueuedAt: at),
-            mode: InsertMode.insertOrIgnore,
-          );
-    }
-  }
+  Future<void> _enqueue(Iterable<String> dates) =>
+      enqueueFiles(_db, dates.map(dayFilePath), _now());
 }

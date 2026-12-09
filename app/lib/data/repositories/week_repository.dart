@@ -6,6 +6,7 @@ import '../../core/hlc.dart';
 import '../../core/streams.dart';
 import '../../sync/paths.dart';
 import '../db/database.dart';
+import '../db/outbox.dart';
 import '../models/week_plan.dart';
 
 /// Weeks and their chosen habits: the only code that writes the `weeks`
@@ -131,15 +132,7 @@ class WeekRepository {
         );
       }
 
-      await _db
-          .into(_db.outbox)
-          .insert(
-            OutboxCompanion.insert(
-              filePath: weekFilePath(isoWeek),
-              enqueuedAt: setupAt,
-            ),
-            mode: InsertMode.insertOrIgnore,
-          );
+      await enqueueFiles(_db, [weekFilePath(isoWeek)], setupAt);
     });
   }
 

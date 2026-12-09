@@ -1,9 +1,11 @@
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:journalplan/core/hlc.dart';
 import 'package:journalplan/data/db/database.dart';
+import 'package:journalplan/data/models/field_stamps.dart';
 import 'package:journalplan/data/repositories/day_repository.dart';
 import 'package:journalplan/data/repositories/journal_repository.dart';
 
@@ -97,6 +99,45 @@ void main() {
       expect(back.bodyMarkdown, 'Second thoughts');
     });
 
+    test('save returns the stamp the editor now stands on', () async {
+      final first = await journal.save(day, 'One');
+      expect(first, (await journal.entryRow(day))!.updatedAt);
+      expect(await journal.save(day, 'One'), first, reason: 'unchanged');
+      expect(await journal.save('2026-12-04', ''), isNull, reason: 'no entry');
+    });
+
+    test(
+      'saving over a version the editor never saw keeps that version',
+      () async {
+        final base = await journal.save(day, 'Mine');
+        // Sync replaces the entry while the editor still shows "Mine".
+        await (db.update(
+          db.journalEntries,
+        )..where((e) => e.id.equals(JournalRepository.entryId(day)))).write(
+          const JournalEntriesCompanion(
+            bodyMarkdown: Value('From the iPad'),
+            updatedAt: Value('2026-12-03T21:00:00.500Z-0000-ipad-1'),
+            deviceId: Value('ipad-1'),
+          ),
+        );
+        await journal.save(day, 'Mine, more', basedOn: base);
+        expect(await journal.body(day), 'Mine, more');
+        final copies = await journal.watchConflicts(day).first;
+        expect(copies.single.bodyMarkdown, 'From the iPad');
+        expect(copies.single.deviceId, 'ipad-1');
+        expect(await outbox(), contains(journalPathOf(copies.single)));
+
+        // Settling it in the merge view tombstones the copy.
+        await journal.resolveConflict(
+          day,
+          copyId: copies.single.id,
+          body: 'Mine, more\nFrom the iPad',
+        );
+        expect(await journal.watchConflicts(day).first, isEmpty);
+        expect(await journal.body(day), 'Mine, more\nFrom the iPad');
+      },
+    );
+
     test('days are independent; the year folder follows the date', () async {
       await journal.save('2026-12-31', 'Last of the year');
       await journal.save('2027-01-01', 'First of the next');
@@ -151,6 +192,30 @@ void main() {
       final row = (await days.day(day))!;
       expect(row.mood, 5);
       expect(row.gratitude, 'Rain');
+    });
+
+    test('each field keeps its own stamp', () async {
+      await days.setMood(day, 5);
+      final afterMood = (await days.day(day))!;
+      await days.setGratitude(day, 'Rain');
+      final row = (await days.day(day))!;
+      final stamps = dayFieldStamps(row);
+      expect(stamps['mood'], afterMood.updatedAt);
+      expect(stamps['gratitude'], row.updatedAt);
+      expect(stamps['gratitude']!.compareTo(stamps['mood']!), greaterThan(0));
+    });
+
+    test('rows from before field stamps count as stamped by updatedAt', () {
+      final legacy = Day(
+        id: 'd',
+        updatedAt: 'S',
+        deviceId: 'mac',
+        date: day,
+        mood: 3,
+        promptStatus: 'none',
+        rerollUsed: false,
+      );
+      expect(dayFieldStamps(legacy), {'mood': 'S'});
     });
 
     test('unchanged values write nothing', () async {
