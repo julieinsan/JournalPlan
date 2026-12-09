@@ -13,6 +13,7 @@ import '../../core/dates.dart';
 import '../habits/habit_card.dart';
 import '../journal/journal_card.dart';
 import '../todos/todo_card.dart';
+import '../week_setup/priorities_card.dart';
 import '../../widgets/week_strip.dart';
 
 /// Width at which the daily page switches to two columns
@@ -23,8 +24,9 @@ const double twoColumnBreakpoint = 900;
 /// the date heading, so the seven days get the full width.
 const double compactBreakpoint = 600;
 
-/// The daily page. M1.4: to-dos, habits, journal and mood are live;
-/// priorities and the prompt still show their empty state.
+/// The daily page. M1.5: priorities, to-dos, habits, journal and mood are
+/// live; the prompt still shows its empty state. On Sundays a card at the
+/// top opens the weekly setup.
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
 
@@ -34,11 +36,7 @@ class TodayScreen extends ConsumerWidget {
     final selected = ref.watch(selectedDateProvider);
     final text = Theme.of(context).textTheme;
 
-    final priorities = const _Block(
-      key: Key('block-priorities'),
-      title: 'Top 3 this week',
-      empty: 'Set your priorities in the weekly setup.',
-    );
+    final priorities = PrioritiesCard(date: selected);
     final todos = TodoCard(date: selected);
     final openTodos =
         ref.watch(openTodoCountsForWeekProvider(dateKey(selected))).value ??
@@ -174,6 +172,8 @@ class TodayScreen extends ConsumerWidget {
                         ],
                       ),
                       const SizedBox(height: 16),
+                      if (WeekSetupBanner.showsOn(today, selected))
+                        const WeekSetupBanner(),
                       body,
                       const SizedBox(height: 8),
                       const _Footer(),
@@ -274,6 +274,17 @@ class _Footer extends ConsumerWidget {
             style: Theme.of(context).textTheme.bodySmall
                 ?.copyWith(color: c.inkMuted),
             overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        TextButton.icon(
+          key: const Key('open-week-setup'),
+          onPressed: () => context.go(Routes.weekSetup),
+          icon: const Icon(Icons.event_note_outlined, size: 18),
+          label: const Text('Weekly setup'),
+          style: TextButton.styleFrom(
+            foregroundColor: c.inkMuted,
+            minimumSize: Size(context.tapTarget, context.tapTarget),
+            visualDensity: VisualDensity.standard,
           ),
         ),
         TextButton.icon(

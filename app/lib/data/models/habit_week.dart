@@ -56,11 +56,18 @@ String describeTarget(int target) => switch (target) {
 /// aren't scheduled, so a habit added on Thursday doesn't leave Monday to
 /// Wednesday open in the grid. Null if the id isn't a v7 UUID.
 DateTime? habitStartDay(String id) {
+  final at = habitCreatedAt(id);
+  return at == null ? null : dateOnly(at);
+}
+
+/// The moment a habit was created, read from its UUID v7 id; null if the
+/// id isn't a v7 UUID.
+DateTime? habitCreatedAt(String id) {
   final hex = id.replaceAll('-', '');
   if (hex.length != 32 || hex[12] != '7') return null;
   final ms = int.tryParse(hex.substring(0, 12), radix: 16);
   if (ms == null) return null;
-  return dateOnly(DateTime.fromMillisecondsSinceEpoch(ms));
+  return DateTime.fromMillisecondsSinceEpoch(ms);
 }
 
 enum HabitCellState {

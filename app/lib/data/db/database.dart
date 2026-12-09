@@ -32,7 +32,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.open() => AppDatabase(driftDatabase(name: 'journalplan'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   /// The highest `updatedAt` stamp in any synced table, or null when empty.
   /// Seeds the HLC at startup.
@@ -55,6 +55,11 @@ class AppDatabase extends _$AppDatabase {
     return row.read<String?>('s');
   }
 
+  Future<void> _createWeekHabitsIndex() => customStatement(
+    'CREATE INDEX IF NOT EXISTS week_habits_by_week '
+    'ON week_habits (iso_week, sort_order)',
+  );
+
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
@@ -69,6 +74,14 @@ class AppDatabase extends _$AppDatabase {
         'CREATE INDEX journal_by_date ON journal_entries (date)',
       );
       await customStatement('CREATE INDEX audio_by_date ON audio_clips (date)');
+      await _createWeekHabitsIndex();
+    },
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        // M1.5 weekly setup.
+        await m.addColumn(weeks, weeks.setupDoneAt);
+        await _createWeekHabitsIndex();
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');

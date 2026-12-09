@@ -14,6 +14,10 @@ class SettingsRepository {
   /// Chime when the week's habit grid completes. On by default.
   static const weekChimeKey = 'habits.weekChime';
 
+  /// The weekly setup in progress, so it can be resumed after leaving it
+  /// or closing the app. Per device: a half-made plan isn't synced.
+  static const weekSetupDraftKey = 'weekSetup.draft';
+
   Stream<bool> watchBool(String key, {required bool fallback}) =>
       (_db.select(_db.settings)..where((s) => s.key.equals(key)))
           .watchSingleOrNull()
@@ -31,6 +35,35 @@ class SettingsRepository {
       .insertOnConflictUpdate(
         SettingsCompanion.insert(key: key, value: jsonEncode(value)),
       );
+
+  /// The decoded JSON value of [key]; null if unset or unreadable.
+  Stream<Object?> watchJson(String key) => (_db.select(
+    _db.settings,
+  )..where((s) => s.key.equals(key))).watchSingleOrNull().map(_json);
+
+  Future<Object?> getJson(String key) async => _json(
+    await (_db.select(
+      _db.settings,
+    )..where((s) => s.key.equals(key))).getSingleOrNull(),
+  );
+
+  Future<void> setJson(String key, Object? value) => _db
+      .into(_db.settings)
+      .insertOnConflictUpdate(
+        SettingsCompanion.insert(key: key, value: jsonEncode(value)),
+      );
+
+  Future<void> remove(String key) =>
+      (_db.delete(_db.settings)..where((s) => s.key.equals(key))).go();
+
+  static Object? _json(Setting? row) {
+    if (row == null) return null;
+    try {
+      return jsonDecode(row.value);
+    } on FormatException {
+      return null;
+    }
+  }
 
   static bool _bool(Setting? row, bool fallback) {
     if (row == null) return fallback;

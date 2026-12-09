@@ -53,6 +53,31 @@ class TodoRepository {
     );
   }
 
+  /// Unfinished to-dos dated [today] or earlier that were first planned
+  /// for [originThrough] or earlier (the day they were carried from, else
+  /// their own day): what a week left open. Oldest first.
+  Stream<List<Todo>> watchStillOpen({
+    required String today,
+    required String originThrough,
+  }) {
+    final origin = coalesce([_db.todos.carriedFrom, _db.todos.date]);
+    return (_db.select(_db.todos)
+          ..where(
+            (t) =>
+                t.date.isSmallerOrEqualValue(today) &
+                origin.isSmallerOrEqualValue(originThrough) &
+                t.done.equals(false) &
+                t.deletedAt.isNull(),
+          )
+          ..orderBy([
+            (_) => OrderingTerm(expression: origin),
+            (t) => OrderingTerm(expression: t.date),
+            (t) => OrderingTerm(expression: t.sortOrder),
+            (t) => OrderingTerm(expression: t.id),
+          ]))
+        .watch();
+  }
+
   Future<Todo?> byId(String id) =>
       (_db.select(_db.todos)..where((t) => t.id.equals(id))).getSingleOrNull();
 

@@ -42,4 +42,35 @@ void main() {
   test('dateKey pads', () {
     expect(dateKey(DateTime(2027, 3, 7)), '2027-03-07');
   });
+
+  group('mondayOfIsoWeek', () {
+    final cases = {
+      '2026-W49': DateTime(2026, 11, 30),
+      '2026-W01': DateTime(2025, 12, 29), // starts in the year before
+      '2026-W53': DateTime(2026, 12, 28),
+      '2027-W01': DateTime(2027, 1, 4),
+      '2025-W01': DateTime(2024, 12, 30),
+      '2020-W53': DateTime(2020, 12, 28),
+    };
+    cases.forEach((week, monday) {
+      test('$week → ${dateKey(monday)}', () {
+        expect(mondayOfIsoWeek(week), monday);
+        expect(isoWeekId(mondayOfIsoWeek(week)), week);
+      });
+    });
+
+    test('refuses what is not a week', () {
+      for (final bad in ['2027-W53', '2026-W00', '2026-W54', '2026-49', '']) {
+        expect(() => mondayOfIsoWeek(bad), throwsFormatException, reason: bad);
+      }
+    });
+  });
+
+  test('addIsoWeeks crosses years, including week 53', () {
+    expect(addIsoWeeks('2026-W49', 1), '2026-W50');
+    expect(addIsoWeeks('2026-W52', 1), '2026-W53');
+    expect(addIsoWeeks('2026-W53', 1), '2027-W01');
+    expect(addIsoWeeks('2027-W01', -1), '2026-W53');
+    expect(addIsoWeeks('2026-W01', -1), '2025-W52');
+  });
 }

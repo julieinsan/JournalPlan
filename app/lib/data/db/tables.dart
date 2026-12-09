@@ -34,8 +34,14 @@ class Weeks extends Table with SyncedColumns {
   /// `2026-W49`
   TextColumn get isoWeek => text().unique()();
 
-  /// JSON list of `{text, goalId}`.
+  /// JSON list of up to three `{text, goal}`; `goal` is free text (or
+  /// null) until Phase 5 adds real goals and links them by id.
   TextColumn get top3 => text().withDefault(const Constant('[]'))();
+
+  /// When the weekly setup for this week was last finished; null if it
+  /// never was (schema v2). Habits added to the library after this moment
+  /// join the week's chosen habits.
+  DateTimeColumn get setupDoneAt => dateTime().nullable()();
 
   /// JSON object of review answers.
   TextColumn get reviewAnswers => text().withDefault(const Constant('{}'))();

@@ -640,6 +640,17 @@ class $WeeksTable extends Weeks with TableInfo<$WeeksTable, Week> {
     requiredDuringInsert: false,
     defaultValue: const Constant('[]'),
   );
+  static const VerificationMeta _setupDoneAtMeta = const VerificationMeta(
+    'setupDoneAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> setupDoneAt = GeneratedColumn<DateTime>(
+    'setup_done_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _reviewAnswersMeta = const VerificationMeta(
     'reviewAnswers',
   );
@@ -660,6 +671,7 @@ class $WeeksTable extends Weeks with TableInfo<$WeeksTable, Week> {
     deletedAt,
     isoWeek,
     top3,
+    setupDoneAt,
     reviewAnswers,
   ];
   @override
@@ -715,6 +727,15 @@ class $WeeksTable extends Weeks with TableInfo<$WeeksTable, Week> {
         top3.isAcceptableOrUnknown(data['top3']!, _top3Meta),
       );
     }
+    if (data.containsKey('setup_done_at')) {
+      context.handle(
+        _setupDoneAtMeta,
+        setupDoneAt.isAcceptableOrUnknown(
+          data['setup_done_at']!,
+          _setupDoneAtMeta,
+        ),
+      );
+    }
     if (data.containsKey('review_answers')) {
       context.handle(
         _reviewAnswersMeta,
@@ -757,6 +778,10 @@ class $WeeksTable extends Weeks with TableInfo<$WeeksTable, Week> {
         DriftSqlType.string,
         data['${effectivePrefix}top3'],
       )!,
+      setupDoneAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}setup_done_at'],
+      ),
       reviewAnswers: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}review_answers'],
@@ -779,8 +804,14 @@ class Week extends DataClass implements Insertable<Week> {
   /// `2026-W49`
   final String isoWeek;
 
-  /// JSON list of `{text, goalId}`.
+  /// JSON list of up to three `{text, goal}`; `goal` is free text (or
+  /// null) until Phase 5 adds real goals and links them by id.
   final String top3;
+
+  /// When the weekly setup for this week was last finished; null if it
+  /// never was (schema v2). Habits added to the library after this moment
+  /// join the week's chosen habits.
+  final DateTime? setupDoneAt;
 
   /// JSON object of review answers.
   final String reviewAnswers;
@@ -791,6 +822,7 @@ class Week extends DataClass implements Insertable<Week> {
     this.deletedAt,
     required this.isoWeek,
     required this.top3,
+    this.setupDoneAt,
     required this.reviewAnswers,
   });
   @override
@@ -804,6 +836,9 @@ class Week extends DataClass implements Insertable<Week> {
     }
     map['iso_week'] = Variable<String>(isoWeek);
     map['top3'] = Variable<String>(top3);
+    if (!nullToAbsent || setupDoneAt != null) {
+      map['setup_done_at'] = Variable<DateTime>(setupDoneAt);
+    }
     map['review_answers'] = Variable<String>(reviewAnswers);
     return map;
   }
@@ -818,6 +853,9 @@ class Week extends DataClass implements Insertable<Week> {
           : Value(deletedAt),
       isoWeek: Value(isoWeek),
       top3: Value(top3),
+      setupDoneAt: setupDoneAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(setupDoneAt),
       reviewAnswers: Value(reviewAnswers),
     );
   }
@@ -834,6 +872,7 @@ class Week extends DataClass implements Insertable<Week> {
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
       isoWeek: serializer.fromJson<String>(json['isoWeek']),
       top3: serializer.fromJson<String>(json['top3']),
+      setupDoneAt: serializer.fromJson<DateTime?>(json['setupDoneAt']),
       reviewAnswers: serializer.fromJson<String>(json['reviewAnswers']),
     );
   }
@@ -847,6 +886,7 @@ class Week extends DataClass implements Insertable<Week> {
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
       'isoWeek': serializer.toJson<String>(isoWeek),
       'top3': serializer.toJson<String>(top3),
+      'setupDoneAt': serializer.toJson<DateTime?>(setupDoneAt),
       'reviewAnswers': serializer.toJson<String>(reviewAnswers),
     };
   }
@@ -858,6 +898,7 @@ class Week extends DataClass implements Insertable<Week> {
     Value<DateTime?> deletedAt = const Value.absent(),
     String? isoWeek,
     String? top3,
+    Value<DateTime?> setupDoneAt = const Value.absent(),
     String? reviewAnswers,
   }) => Week(
     id: id ?? this.id,
@@ -866,6 +907,7 @@ class Week extends DataClass implements Insertable<Week> {
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
     isoWeek: isoWeek ?? this.isoWeek,
     top3: top3 ?? this.top3,
+    setupDoneAt: setupDoneAt.present ? setupDoneAt.value : this.setupDoneAt,
     reviewAnswers: reviewAnswers ?? this.reviewAnswers,
   );
   Week copyWithCompanion(WeeksCompanion data) {
@@ -876,6 +918,9 @@ class Week extends DataClass implements Insertable<Week> {
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
       isoWeek: data.isoWeek.present ? data.isoWeek.value : this.isoWeek,
       top3: data.top3.present ? data.top3.value : this.top3,
+      setupDoneAt: data.setupDoneAt.present
+          ? data.setupDoneAt.value
+          : this.setupDoneAt,
       reviewAnswers: data.reviewAnswers.present
           ? data.reviewAnswers.value
           : this.reviewAnswers,
@@ -891,6 +936,7 @@ class Week extends DataClass implements Insertable<Week> {
           ..write('deletedAt: $deletedAt, ')
           ..write('isoWeek: $isoWeek, ')
           ..write('top3: $top3, ')
+          ..write('setupDoneAt: $setupDoneAt, ')
           ..write('reviewAnswers: $reviewAnswers')
           ..write(')'))
         .toString();
@@ -904,6 +950,7 @@ class Week extends DataClass implements Insertable<Week> {
     deletedAt,
     isoWeek,
     top3,
+    setupDoneAt,
     reviewAnswers,
   );
   @override
@@ -916,6 +963,7 @@ class Week extends DataClass implements Insertable<Week> {
           other.deletedAt == this.deletedAt &&
           other.isoWeek == this.isoWeek &&
           other.top3 == this.top3 &&
+          other.setupDoneAt == this.setupDoneAt &&
           other.reviewAnswers == this.reviewAnswers);
 }
 
@@ -926,6 +974,7 @@ class WeeksCompanion extends UpdateCompanion<Week> {
   final Value<DateTime?> deletedAt;
   final Value<String> isoWeek;
   final Value<String> top3;
+  final Value<DateTime?> setupDoneAt;
   final Value<String> reviewAnswers;
   final Value<int> rowid;
   const WeeksCompanion({
@@ -935,6 +984,7 @@ class WeeksCompanion extends UpdateCompanion<Week> {
     this.deletedAt = const Value.absent(),
     this.isoWeek = const Value.absent(),
     this.top3 = const Value.absent(),
+    this.setupDoneAt = const Value.absent(),
     this.reviewAnswers = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -945,6 +995,7 @@ class WeeksCompanion extends UpdateCompanion<Week> {
     this.deletedAt = const Value.absent(),
     required String isoWeek,
     this.top3 = const Value.absent(),
+    this.setupDoneAt = const Value.absent(),
     this.reviewAnswers = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -958,6 +1009,7 @@ class WeeksCompanion extends UpdateCompanion<Week> {
     Expression<DateTime>? deletedAt,
     Expression<String>? isoWeek,
     Expression<String>? top3,
+    Expression<DateTime>? setupDoneAt,
     Expression<String>? reviewAnswers,
     Expression<int>? rowid,
   }) {
@@ -968,6 +1020,7 @@ class WeeksCompanion extends UpdateCompanion<Week> {
       if (deletedAt != null) 'deleted_at': deletedAt,
       if (isoWeek != null) 'iso_week': isoWeek,
       if (top3 != null) 'top3': top3,
+      if (setupDoneAt != null) 'setup_done_at': setupDoneAt,
       if (reviewAnswers != null) 'review_answers': reviewAnswers,
       if (rowid != null) 'rowid': rowid,
     });
@@ -980,6 +1033,7 @@ class WeeksCompanion extends UpdateCompanion<Week> {
     Value<DateTime?>? deletedAt,
     Value<String>? isoWeek,
     Value<String>? top3,
+    Value<DateTime?>? setupDoneAt,
     Value<String>? reviewAnswers,
     Value<int>? rowid,
   }) {
@@ -990,6 +1044,7 @@ class WeeksCompanion extends UpdateCompanion<Week> {
       deletedAt: deletedAt ?? this.deletedAt,
       isoWeek: isoWeek ?? this.isoWeek,
       top3: top3 ?? this.top3,
+      setupDoneAt: setupDoneAt ?? this.setupDoneAt,
       reviewAnswers: reviewAnswers ?? this.reviewAnswers,
       rowid: rowid ?? this.rowid,
     );
@@ -1016,6 +1071,9 @@ class WeeksCompanion extends UpdateCompanion<Week> {
     if (top3.present) {
       map['top3'] = Variable<String>(top3.value);
     }
+    if (setupDoneAt.present) {
+      map['setup_done_at'] = Variable<DateTime>(setupDoneAt.value);
+    }
     if (reviewAnswers.present) {
       map['review_answers'] = Variable<String>(reviewAnswers.value);
     }
@@ -1034,6 +1092,7 @@ class WeeksCompanion extends UpdateCompanion<Week> {
           ..write('deletedAt: $deletedAt, ')
           ..write('isoWeek: $isoWeek, ')
           ..write('top3: $top3, ')
+          ..write('setupDoneAt: $setupDoneAt, ')
           ..write('reviewAnswers: $reviewAnswers, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -5797,6 +5856,7 @@ typedef $$WeeksTableCreateCompanionBuilder = WeeksCompanion Function({
   Value<DateTime?> deletedAt,
   required String isoWeek,
   Value<String> top3,
+  Value<DateTime?> setupDoneAt,
   Value<String> reviewAnswers,
   Value<int> rowid,
 });
@@ -5807,6 +5867,7 @@ typedef $$WeeksTableUpdateCompanionBuilder = WeeksCompanion Function({
   Value<DateTime?> deletedAt,
   Value<String> isoWeek,
   Value<String> top3,
+  Value<DateTime?> setupDoneAt,
   Value<String> reviewAnswers,
   Value<int> rowid,
 });
@@ -5846,6 +5907,11 @@ class $$WeeksTableFilterComposer extends Composer<_$AppDatabase, $WeeksTable> {
 
   ColumnFilters<String> get top3 => $composableBuilder(
     column: $table.top3,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get setupDoneAt => $composableBuilder(
+    column: $table.setupDoneAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5894,6 +5960,11 @@ class $$WeeksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get setupDoneAt => $composableBuilder(
+    column: $table.setupDoneAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get reviewAnswers => $composableBuilder(
     column: $table.reviewAnswers,
     builder: (column) => ColumnOrderings(column),
@@ -5926,6 +5997,11 @@ class $$WeeksTableAnnotationComposer
 
   GeneratedColumn<String> get top3 =>
       $composableBuilder(column: $table.top3, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get setupDoneAt => $composableBuilder(
+    column: $table.setupDoneAt,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get reviewAnswers => $composableBuilder(
     column: $table.reviewAnswers,
@@ -5967,6 +6043,7 @@ class $$WeeksTableTableManager
                 Value<DateTime?> deletedAt = const Value.absent(),
                 Value<String> isoWeek = const Value.absent(),
                 Value<String> top3 = const Value.absent(),
+                Value<DateTime?> setupDoneAt = const Value.absent(),
                 Value<String> reviewAnswers = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WeeksCompanion(
@@ -5976,6 +6053,7 @@ class $$WeeksTableTableManager
                 deletedAt: deletedAt,
                 isoWeek: isoWeek,
                 top3: top3,
+                setupDoneAt: setupDoneAt,
                 reviewAnswers: reviewAnswers,
                 rowid: rowid,
               ),
@@ -5987,6 +6065,7 @@ class $$WeeksTableTableManager
                 Value<DateTime?> deletedAt = const Value.absent(),
                 required String isoWeek,
                 Value<String> top3 = const Value.absent(),
+                Value<DateTime?> setupDoneAt = const Value.absent(),
                 Value<String> reviewAnswers = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WeeksCompanion.insert(
@@ -5996,6 +6075,7 @@ class $$WeeksTableTableManager
                 deletedAt: deletedAt,
                 isoWeek: isoWeek,
                 top3: top3,
+                setupDoneAt: setupDoneAt,
                 reviewAnswers: reviewAnswers,
                 rowid: rowid,
               ),

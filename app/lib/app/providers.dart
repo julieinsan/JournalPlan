@@ -13,7 +13,10 @@ import '../data/repositories/habit_repository.dart';
 import '../data/repositories/journal_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../data/repositories/todo_repository.dart';
+import '../data/repositories/week_repository.dart';
+import '../data/models/week_plan.dart';
 import '../features/habits/week_chime.dart';
+import '../features/week_setup/week_setup_flow.dart';
 
 /// "Now", overridable in tests.
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
@@ -174,3 +177,38 @@ final dayRepositoryProvider = Provider<DayRepository>(
 final dayProvider = StreamProvider.family<Day?, String>(
   (ref, date) => ref.watch(dayRepositoryProvider).watchDay(date),
 );
+
+final weekRepositoryProvider = Provider<WeekRepository>(
+  (ref) => WeekRepository(
+    ref.watch(databaseProvider),
+    ref.watch(hlcProvider),
+    now: ref.watch(clockProvider),
+  ),
+);
+
+/// The top 3 of an ISO week (`2026-W49`); empty before any are set.
+final weekPrioritiesProvider = StreamProvider.family<List<Priority>, String>(
+  (ref, isoWeek) => ref.watch(weekRepositoryProvider).watchPriorities(isoWeek),
+);
+
+/// Whether the weekly setup of an ISO week was ever finished.
+final weekSetUpProvider = StreamProvider.family<bool, String>(
+  (ref, isoWeek) => ref.watch(weekRepositoryProvider).watchSetUp(isoWeek),
+);
+
+/// The weekly setup left halfway on this device, if any.
+final weekSetupDraftProvider = StreamProvider<WeekSetupDraft?>(
+  (ref) => ref
+      .watch(settingsRepositoryProvider)
+      .watchJson(SettingsRepository.weekSetupDraftKey)
+      .map(WeekSetupDraft.fromJson),
+);
+
+/// Unfinished to-dos up to `today` first planned on or before
+/// `originThrough` (both date keys): what the weekly review lists.
+final stillOpenTodosProvider =
+    StreamProvider.family<List<Todo>, ({String today, String originThrough})>(
+      (ref, args) => ref
+          .watch(todoRepositoryProvider)
+          .watchStillOpen(today: args.today, originThrough: args.originThrough),
+    );

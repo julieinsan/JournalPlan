@@ -1,14 +1,15 @@
-import 'dart:async';
-
 import 'package:drift/drift.dart';
 import 'package:uuid/data.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/dates.dart';
 import '../../core/hlc.dart';
+import '../../core/streams.dart';
 import '../../sync/paths.dart';
 import '../db/database.dart';
 import '../models/habit_week.dart';
+import '../models/week_plan.dart';
+import 'week_repository.dart';
 
 /// Habits and habit checks: the only code that writes the `habits` and
 /// `habit_checks` tables.
@@ -20,8 +21,9 @@ import '../models/habit_week.dart';
 ///   from the habit and the date (UUID v5), so two devices checking the same
 ///   habit on the same day write the same row and sync merges them as one
 ///   item instead of doubling up. Unchecking sets the count to 0.
-/// - Until weekly setup (M1.5) picks habits per week, a week's habits are
-///   all active habits in the library, in the order they were created.
+/// - A week's habits come from the weekly setup ([weekHabitList]): the
+///   habits chosen for it (or for the last week that was set up), plus any
+///   added since; before any setup, every active habit in the order created.
 class HabitRepository {
   HabitRepository(this._db, this._hlc, {DateTime Function()? now})
     : _now = now ?? DateTime.now;
@@ -124,8 +126,8 @@ class HabitRepository {
 
   // ---------- the week ----------
 
-  /// The habits shown for a week, in order.
-  SimpleSelectStatement<$HabitsTable, Habit> _weekHabitsQuery() =>
+  /// Active habits (not archived or deleted), in the order created.
+  SimpleSelectStatement<$HabitsTable, Habit> _activeQuery() =>
       _db.select(_db.habits)
         ..where((h) => h.deletedAt.isNull() & h.archived.equals(false))
         ..orderBy([(h) => OrderingTerm(expression: h.id)]);
@@ -137,12 +139,25 @@ class HabitRepository {
       _db.select(_db.habitChecks)
         ..where((c) => c.date.isBetweenValues(from, to) & c.deletedAt.isNull());
 
+  /// The habits shown for the ISO week [isoWeek], in order, kept up to date.
+  Stream<List<Habit>> watchWeekHabits(String isoWeek) => combineLatest2(
+    _activeQuery().watch(),
+    watchWeekSelection(_db, isoWeek),
+    (List<Habit> active, WeekSelection? sel) =>
+        weekHabitList(active: active, selection: sel),
+  );
+
+  Future<List<Habit>> loadWeekHabits(String isoWeek) async => weekHabitList(
+    active: await _activeQuery().get(),
+    selection: await loadWeekSelection(_db, isoWeek),
+  );
+
   /// The habit grid for the ISO week containing [date], kept up to date.
   Stream<HabitWeek> watchWeek(String date) {
     final day = DateTime.parse(date);
     final days = isoWeekDays(day);
-    return _combine(
-      _weekHabitsQuery().watch(),
+    return combineLatest2(
+      watchWeekHabits(isoWeekId(day)),
       _checksQuery(dateKey(days.first), dateKey(days.last)).watch(),
       (habits, checks) =>
           buildHabitWeek(day: day, habits: habits, checks: checks),
@@ -154,7 +169,7 @@ class HabitRepository {
     final days = isoWeekDays(day);
     return buildHabitWeek(
       day: day,
-      habits: await _weekHabitsQuery().get(),
+      habits: await loadWeekHabits(isoWeekId(day)),
       checks: await _checksQuery(dateKey(days.first), dateKey(days.last)).get(),
     );
   }
@@ -247,50 +262,4 @@ class HabitRepository {
           );
     }
   }
-}
-
-/// Emits [combine] of the latest values of [a] and [b] once both have
-/// emitted, and again whenever either does.
-Stream<R> _combine<A, B, R>(
-  Stream<A> a,
-  Stream<B> b,
-  R Function(A, B) combine,
-) {
-  late StreamController<R> out;
-  StreamSubscription<A>? subA;
-  StreamSubscription<B>? subB;
-  A? lastA;
-  B? lastB;
-  var hasA = false, hasB = false;
-  void emit() {
-    if (hasA && hasB) out.add(combine(lastA as A, lastB as B));
-  }
-
-  out = StreamController<R>(
-    onListen: () {
-      subA = a.listen((v) {
-        lastA = v;
-        hasA = true;
-        emit();
-      }, onError: out.addError);
-      subB = b.listen((v) {
-        lastB = v;
-        hasB = true;
-        emit();
-      }, onError: out.addError);
-    },
-    onPause: () {
-      subA?.pause();
-      subB?.pause();
-    },
-    onResume: () {
-      subA?.resume();
-      subB?.resume();
-    },
-    onCancel: () async {
-      await subA?.cancel();
-      await subB?.cancel();
-    },
-  );
-  return out.stream;
 }

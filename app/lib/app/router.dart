@@ -11,12 +11,17 @@ import '../auth/auth_service.dart';
 import '../features/auth/sign_in_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/today/today_screen.dart';
+import '../features/week_setup/week_setup_screen.dart';
 
 abstract final class Routes {
   static const today = '/';
   static const starting = '/starting';
   static const signIn = '/sign-in';
   static const settings = '/settings';
+
+  /// `?week=2026-W50` picks the week; without it, [setupTargetWeek].
+  static const weekSetup = '/week-setup';
+  static String weekSetupFor(String isoWeek) => '$weekSetup?week=$isoWeek';
 }
 
 /// Where the app should be, given sign-in state and whether startup
@@ -62,6 +67,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: Routes.starting, builder: (_, _) => const _Starting()),
       GoRoute(path: Routes.signIn, builder: (_, _) => const SignInScreen()),
       GoRoute(path: Routes.settings, builder: (_, _) => const SettingsScreen()),
+      GoRoute(
+        path: Routes.weekSetup,
+        builder: (_, state) =>
+            WeekSetupScreen(isoWeek: state.uri.queryParameters['week']),
+      ),
     ],
   );
   ref.onDispose(() {

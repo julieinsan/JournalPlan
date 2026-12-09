@@ -48,12 +48,16 @@ class HabitCard extends ConsumerWidget {
     if (week == null) {
       body = const SizedBox(height: 24);
     } else if (week.rows.isEmpty) {
+      final hasActive = library?.any((h) => !h.archived) ?? false;
       final hasArchived = library?.isNotEmpty ?? false;
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            hasArchived
+            hasActive
+                ? 'No habits chosen for this week. Add one, or pick some in '
+                      'the weekly setup.'
+                : hasArchived
                 ? 'No active habits. Restore one in Settings or add a new one.'
                 : 'No habits yet. Add one to start this week’s grid.',
             style: text.bodyMedium?.copyWith(color: c.inkMuted),

@@ -15,8 +15,8 @@ void main() {
   const hlc = '2026-12-03T10:00:00.000Z-0000-mac-1a2b';
   const dev = 'mac-1a2b';
 
-  test('schema version is 1', () {
-    expect(db.schemaVersion, 1);
+  test('schema version is 2', () {
+    expect(db.schemaVersion, 2);
   });
 
   test('habits', () async {
